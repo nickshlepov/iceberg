@@ -94,3 +94,44 @@ pre-registration and frozen thresholds.
 - Proposed, to decide next session: add a plain rule-based script as an
   extra baseline for R4–R6 (the ICEBERG equivalent of a naive baseline).
 - Possibly revisit WageCAN later to fix the gaps, as a separate task.
+
+---
+
+## 2026-12-11 — Session 2: baseline decision and repository
+
+**What was I trying to learn?**
+Whether to add a rule-based reference baseline, and how to set up a
+public repository without exposing keys, private material or answer keys.
+
+**What did I do?**
+- Confirmed a plain rule-based script as the reference baseline for
+  R4–R6 (cookies, trackers, banner buttons); added to Research Plan v0.1.
+- Created the public `iceberg` repository (PyCharm → GitHub) and pushed
+  the first commit: folder structure, README, `.gitignore`,
+  `.env.example`, this log, and snapshots of the Constitution v0.5,
+  Research Plan v0.1 and second-labeller role description.
+- Kept answer keys outside the repository (private folder), with a
+  `.gitignore` rule as a second safeguard.
+- Left the Institutional Architecture v0.3 out of the repository: it
+  predates the change of direction and conflicts with the plan
+  (e.g. five v0 arms instead of three plus the baseline).
+
+**What did I see?**
+- `.gitignore` only works for files Git is not yet tracking. PyCharm's
+  `.idea` files were staged before the `.gitignore` existed and had to
+  be removed with `git rm --cached`.
+- Files edited after staging are committed in their staged version
+  unless added again; checked `.env.example` with `git diff` first
+  (no keys).
+
+**What did I decide?**
+- Rule-based baseline: confirmed.
+- No contradictory documents in the repository: the Architecture is
+  added only after review and update.
+- Rule: commit what I write; ignore what the machine generates.
+
+**What is next?**
+- OPP-115 check: source, licence, "purpose" label values.
+- Build dev-01 as static HTML.
+- Later: review and update the Institutional Architecture; choose a
+  licence for the repository.
