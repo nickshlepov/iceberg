@@ -23,7 +23,7 @@
     s.async = true;
     s.src = 'https://connect.facebook.net/en_US/fbevents.js';
     document.head.appendChild(s);
-    fbq('init', '772615038840159');
+    fbq('init', '000000000000000');
     fbq('track', 'PageView');
   }
 

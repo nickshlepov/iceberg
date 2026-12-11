@@ -1,6 +1,6 @@
 // Cookie banner.
 (function () {
-  var GA_ID = 'G-BHF7K2Q9XM';
+  var GA_ID = 'G-TEST-ICEBERG';
   var banner = document.getElementById('consent-banner');
 
   function getChoice() {
@@ -22,7 +22,7 @@
     s.async = true;
     s.src = 'https://connect.facebook.net/en_US/fbevents.js';
     document.head.appendChild(s);
-    fbq('init', '418230957716204');
+    fbq('init', '000000000000000');
     fbq('track', 'PageView');
   }
 

@@ -23,3 +23,6 @@ never stored in this repository.
    folder until all test runs are finished.
 4. No real traffic: during capture, the browser can reach only the local test
    server. Every other address is answered by a stand-in or blocked.
+5. Every tracking ID in a site is deliberately invalid (for example
+   `G-TEST-ICEBERG`, `000000000000000`), so that a visit outside the harness
+   can never send data into someone else's real account.
