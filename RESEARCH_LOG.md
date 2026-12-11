@@ -247,3 +247,38 @@ pipeline (sizes, test material, labeller work) really costs.
 - Then: the brief for the test-set builder (after the generator exists).
 - Reference list (domain/cookie → company → stated purpose) and the
   generic-phrase list.
+
+---
+
+## 2026-12-11 — Session 2 (evening): capture harness
+
+**What was I trying to learn?**
+Whether the capture harness can reproduce the dev sites' evidence on
+my own machine, with no real traffic.
+
+**What did I do?**
+Added `src/capture/` (capture, local site server, refusing proxy) and
+`requirements.txt` (playwright 1.63.0); installed Playwright's
+Chromium; ran `python -m src.capture.capture dev-01 dev-02`.
+
+**What did I see?**
+- First run (Claude's workspace, Google Chrome) caught a real evidence
+  gap: dev-01's analytics hit to `google-analytics.com` had no
+  stand-in. Added one (`empty.txt`); captures then matched both keys.
+- Google Chrome made background calls of its own and an early
+  connection to OpenStreetMap; browser flags did not stop the latter.
+- On my machine (Playwright's Chromium 153): both sites VALID, evidence
+  identical to the keys, and no refused attempts at all.
+- I was over-engineering traffic protection: with invalid tracking IDs
+  the worst case is harmless, and on real municipal sites real traffic
+  is exactly what we measure.
+
+**What did I decide?**
+- A synthetic capture is invalid only if a page request had no
+  stand-in. Other refused attempts are recorded, not decisive.
+- Stand-ins exist for reproducibility, not privacy.
+- Municipal sites get a separate capture mode with normal traffic.
+- Captures stay out of Git for now (`runs/captures/`).
+
+**What is next?**
+Evidence bundle (`src/bundle/`), then the generator's first step.
