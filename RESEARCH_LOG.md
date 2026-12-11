@@ -1,0 +1,96 @@
+# ICEBERG — Research log
+
+Nick Shlepov. One entry per working session. Each entry answers five questions:
+what was I trying to learn, what did I do, what did I see, what did I decide, what is next?
+Mistakes and dead ends are recorded too.
+
+---
+
+## 2026-12-10 — Session 1: research plan decisions
+
+**What was I trying to learn?**
+Whether the ICEBERG research plan (Privacy Agency v0) is specific
+enough to run without deciding anything after seeing data.
+
+**What did I do?**
+Reviewed Research Plan v0.1 in a working session (9:45–14:30).
+Made and recorded these decisions:
+- Main metric: pooled F1, strict matching (type + location);
+  duplicates count once.
+- Thresholds: +0.05 F1 margin, max 3× baseline cost, 20% false-signal
+  limit; "inconclusive" outcome added; 3 runs per site per arm.
+- Scoring by a deterministic script; no AI judges findings.
+- Confidence: stated by the model on a fixed scale; never affects F1;
+  judged by calibration (Brier score).
+- Rubric: R2 (closed phrase list) and R6 (three conditions, EN/FR
+  word lists) defined narrowly to be decidable.
+- Finding schema and matching rules fixed.
+- Three captures per site (before choice, after Reject, after Accept);
+  one fact can carry several issue types.
+- Ontario municipal sample: 80 sites, stratified, pre-registered;
+  no-own-site municipalities excluded and counted.
+- Models: Claude for baseline/specialists, OpenAI for blind check/
+  watchdog; estimated running API budget of about US$100 per month
+  from 1 January 2027, up to about 20% overrun acceptable.
+- Model change protocol and optional robustness re-run.
+- Pre-registration on GitHub and OSF; change control with numbered
+  amendments after the freeze.
+- Disclosure: aggregate public results; verified findings may go
+  privately to the municipality, then the IPC; public naming only
+  as a later, separate decision.
+- Help2Play wall: never a subject, case study, demo or data source.
+
+Also: drafted the second-labeller role description, wrote answer keys
+for dev-01 to dev-03, revised the Constitution to v0.5, and settled
+the motto: "People make mistakes. We find them early."
+
+**What did I see?**
+Several definitions that looked obvious were ambiguous once tested
+("open-ended purpose", "unequal choice", who scores findings,
+what confidence means). Narrow definitions are easier to defend.
+Neither chat subscription covers API use; the experiment needs
+separate pay-as-you-go API accounts.
+
+**What did I decide?**
+Everything above. The plan remains a draft (v0.x) until the freeze.
+
+**What is next?**
+- Second labeller: daughter checking contacts at Queen's/UBC;
+  reminder 17 December; deadline 31 January.
+- Set up the public `iceberg` repository in PyCharm (API keys and
+  municipal results excluded from Git).
+- Check OPP-115 purpose labels; build dev-01 to dev-03 as static HTML.
+
+---
+
+## 2026-12-10 — Addendum: lessons from WageCAN
+
+**What was I trying to learn?**
+Whether the method of my CU Boulder project WageCAN meets research
+standards, and what ICEBERG should keep or do differently.
+
+**What did I do?**
+First-pass review of the WageCAN repository: README, scripts,
+validation code and result logs (report PDF not yet reviewed in full).
+
+**What did I see?**
+Keep: numbered pipeline blocks with outputs traceable to code; logged
+data checks; a simple baseline against complex models; cross-validation
+reported with its spread; negative results reported honestly; public
+code, data and charts.
+Gaps: headline metrics measured on training data (e.g. R² 0.589
+in-sample vs 0.280 cross-validated); CV folds not shuffled or grouped
+(same occupation in train and test across provinces); no naive baseline
+for the wage-stability model; wages not inflation-adjusted; NOC mapping
+reviewed only by me; dropped rows not counted.
+
+**What did I decide?**
+ICEBERG keeps WageCAN's structure. Its plan already addresses each gap:
+held-out test set used once; site as unit with resampled intervals;
+baseline in every comparison; independent second labeller;
+pre-registration and frozen thresholds.
+
+**What is next?**
+- Proposed, to decide next session: add a plain rule-based script as an
+  extra baseline for R4–R6 (the ICEBERG equivalent of a naive baseline).
+- Possibly revisit WageCAN later to fix the gaps, as a separate task.
