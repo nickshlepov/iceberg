@@ -1,0 +1,8 @@
+# One line-ending convention for the whole repository (LF).
+* text=auto eol=lf
+
+# Binary files: never touch.
+*.png binary
+*.jpg binary
+*.pdf binary
+*.zip binary
