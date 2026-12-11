@@ -51,6 +51,8 @@ Every arm receives the same evidence for each site and returns the same structur
 - Model versions pinned and prompts versioned. Each arm is frozen before test runs.
 - Cost and time recorded per run, so a win can be weighed against what it costs.
 
+**Reference baseline: rule-based script (confirmed 11 December).** A plain, deterministic script with no AI covers R4, R5 and R6 only: non-essential cookies in the "before any choice" and "after Reject" captures, and the banner's first screen checked against the R6 word lists. It reads the same evidence bundle and is scored by the same scoring script as the three arms. It is a reference point, not a new hypothesis: H1 and H2 are unchanged, and its scores are reported alongside, for R4–R6 only. It reports nothing for R1, R2, R3 or R7, which need reading and judgement, and that is stated openly. Lesson carried over from WageCAN: every model needs a naive baseline.
+
 **Models and budget (confirmed 10 December):**
 
 |  | Main family: Anthropic (Claude) | Second family: OpenAI |
@@ -91,7 +93,13 @@ Three sources, each answering a different part of the question.
 
 **Split:** synthetic sites and OPP-115 are divided into a development set, used for building and tuning, and a held-out test set, used only once each arm is frozen.
 
-**OPP-115 notes:** licensed CC BY-NC (non-commercial), which suits research, a portfolio and a paper but not commercial use. Labels are consolidated by majority vote (at least two of three annotators). Its "purpose" attribute values still need checking in the dataset files. Main use: real policy text labelled with our own R2 rule; secondary use: agreement between our R2 labels and OPP-115's purpose labels as an independent check.
+**OPP-115 notes (checked 11 December 2026):**
+
+- **Source:** `OPP-115_v1_0.zip` from [usableprivacy.org/data](https://usableprivacy.org/data), downloaded 2026-12-11, 96,779 KB, SHA-256 `305CCB1DDDAAAB5E12F49DECF8B132844EB7FD31FCE284650D77213E5D3E37E2`. Stored in `data/opp115/raw/`, never committed.
+- **Licence:** research, teaching and scholarship only, in the spirit of CC BY-NC. Commercial use of the annotations needs a separate CMU licence. Any publication must cite Wilson et al. (ACL 2016); the authors ask for copies of papers that use it.
+- **Scope:** 115 US website policies collected in 2015, annotated by US law graduate students. Useful for checking the method; not representative of Ontario municipal sites.
+- **Purpose labels:** a closed list of 11 values. "Other" means a specific purpose not on the list. "Unspecified" means "not explicitly stated or is unclear" and is also the fallback when annotators disagree, so it mixes R1, R2 and disagreement. Value spelling is inconsistent across categories and must be normalised.
+- **Use:** not R2 ground truth. R2 stays a narrow, closed phrase list. Optional sanity check before the freeze: for sentences our R2 rule flags in OPP-115 policies, compare against the annotators' purpose labels; mostly "Unspecified" supports the rule, specific purposes warn of false positives. Narrow R2 favours precision over recall; missed vague purposes are reported as a limitation.
 
 **Second labeller (decided 10 December):** not yet identified; to be found by 31 January 2027, before any answer key is frozen. The role is unpaid and kept to a minimum of time. A one-page role description sets out the scope.
 
@@ -132,6 +140,19 @@ The definition is deliberately narrow, so that it is decidable and hard for a re
 
 **Does not count:** both options as buttons on the first screen in different colours (colour and contrast are excluded from v0 as too subjective); a close "×" button, unless labelled as a reject option; no banner at all (not R6, though R4 may apply). Location is always `consent_banner`, so at most one R6 per site.
 
+**R3 criteria** *(confirmed 11 December)*. A third-party domain that receives data is covered by the notice if the notice names the company or service that runs it, or describes it so that only one company fits. Company ownership is taken from a fixed domain → company list, written before the freeze and kept in the repository; a domain missing from the list is assessed by hand and added with a dated note.
+
+| What the notice says about the recipient | R3? | Recorded as |
+| --- | --- | --- |
+| Names the company or service ("Google Analytics", "Meta", "YouTube") | No | — |
+| Describes it so that only one company fits | No | — |
+| Only generic wording from the fixed list | Yes | generic wording only |
+| Nothing | Yes | not mentioned |
+
+**Generic recipient phrases** (fixed list, extended before the freeze): partners, trusted partners, business partners, service providers, third parties, vendors, affiliates; partenaires, fournisseurs de services, tiers. These are to R3 what catch-all phrases are to R2: a disclosure in form but not in substance. Both R3 counts are reported separately.
+
+**Arguable cases are not findings** *(confirmed 11 December)*. Every rule in this rubric is written to leave no grey area. A case that a reasonable person could argue either way is logged as "borderline" with its rule, counted in the report, and never scored as an issue. Where a description could reasonably identify the company or purpose, the benefit of the doubt goes to the site. This trades recall for precision; missed cases are reported as a limitation.
+
 R4, R5 and R6 are mostly checkable from captures and page structure, which makes them a useful test of whether the agents add anything beyond plain code.
 
 **Capture and overlap rules (confirmed 10 December):**
@@ -140,7 +161,11 @@ R4, R5 and R6 are mostly checkable from captures and page structure, which makes
 2. **One fact, several issue types.** If a fact meets two definitions, for example an undisclosed tracker that also fires before consent (R3 and R4), the answer key lists both, and an arm must report both to receive credit for both.
 3. **Overlaps in the test set.** The first development sites avoid overlaps to stay clean; the held-out test set deliberately includes a few, so that rule 2 is tested.
 
+**Capture windows** *(confirmed 11 December)*. Before-choice evidence = requests from page load until just before the click, plus cookies at that moment; it supports R4. After-Reject evidence = requests made after the click, plus cookies left at the end of the capture; it supports R5. A non-essential cookie set before the click and still present at the end is R5, because the site could have removed it. R4 and R5 are separate issues and can both apply to the same cookie or domain; matching on type + location keeps them apart.
+
 **Development sites:** three fictional sites, dev-01 to dev-03, each with three planted issues and two false signals. Their answer keys are kept in a separate private document and never published before the freeze.
+
+**Build notes** *(11 December)*. Synthetic sites are minimal: each produces exactly what its answer key lists and nothing else; realism matters on the real municipal sites. Pages call real third-party addresses, but the capture harness answers them with local stand-in scripts, so no traffic reaches the real services. The harness turns off the browser's own background services and records only requests made by the page.
 
 ## Metrics and thresholds
 
@@ -197,6 +222,8 @@ A deterministic Python script scores every arm against the answer key. No AI age
 | R5 Rejection not honoured | The cookie name or request domain |
 | R6 Unequal choice | The consent banner |
 | R7 Claim contradicted | The claim's sentence and the contradicting cookie or domain |
+
+**Accepted aliases** *(confirmed 11 December)*. One planted issue can show up in several places: a cookie and the domains that set or receive it. Each planted issue in an answer key has one primary location and a fixed list of accepted aliases, written before any run. A finding that matches the primary location or any alias is a hit; further matches on the same issue count once, under the duplicate rule. Anything not listed is a false positive. The second labeller checks the aliases too. Example: dev-01 P2 (R4) = `_ga`; aliases `_ga_*`, `googletagmanager.com`, `google-analytics.com`.
 
 **Worked example.** A site has 3 planted issues and 2 false signals. An arm reports 4 findings: 2 correct, 1 on a false signal, 1 invented. TP 2, FP 2, FN 1, so precision 0.50, recall 0.67, F1 0.57. False-signal rate 1 of 2 = 50%, so the arm fails the 20% limit.
 
@@ -332,6 +359,6 @@ December sets the plan and rubric. January builds v0a on policy text. The Februa
 
 - [ ] Create the `iceberg` repository with the folder structure above, separate from Help2Play.
 - [ ] Write the first research-log entry: the question, the hypotheses, today's decisions.
-- [ ] Check OPP-115's licence and download source.
+- [x] Check OPP-115's licence and download source.
 - [ ] Draft the structured output schema for a finding.
 - [ ] Write answer keys for the first three synthetic sites before building them.

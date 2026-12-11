@@ -135,3 +135,58 @@ public repository without exposing keys, private material or answer keys.
 - Build dev-01 as static HTML.
 - Later: review and update the Institutional Architecture; choose a
   licence for the repository.
+
+---
+
+## 2026-12-11 — Session 2 (continued): OPP-115 check and dev-01
+
+**What was I trying to learn?**
+Whether OPP-115's "purpose" labels can serve R2, and whether a
+synthetic site built from its answer key produces exactly the
+planted issues.
+
+**What did I do?**
+- Downloaded OPP-115: `OPP-115_v1_0.zip` from usableprivacy.org/data,
+  2026-12-11, 96,779 KB,
+  SHA-256 `305CCB1DDDAAAB5E12F49DECF8B132844EB7FD31FCE284650D77213E5D3E37E2`.
+  Stored in `data/opp115/raw/` (git-ignored; checked with `git status`).
+- Read the corpus manual and the annotation scheme
+  (`categories-july30.xml`).
+- Built dev-01 (Town of Brookhaven Falls) as static HTML, with offline
+  stand-ins for the Google and Meta scripts, and ran a test capture of
+  the three states in a headless browser.
+
+**What did I see?**
+- OPP-115 licence: research, teaching and scholarship only, in the
+  spirit of CC BY-NC; commercial use needs a separate CMU licence;
+  citation mandatory. 115 US policies from 2015.
+- "Purpose" is a closed list of 11 values. "Other" = a specific
+  unlisted purpose. "Unspecified" = "not explicitly stated or unclear",
+  and also the fallback when annotators disagree, so it mixes R1, R2
+  and disagreement. Value spelling varies between categories.
+- dev-01 test capture matched the key: before choice `PHPSESSID` (F1)
+  and `_ga` with Google requests (P2); after Reject no tracking after
+  the click; after Accept `connect.facebook.net` (P3).
+- Building revealed two accidental R7 issues in my draft notice
+  ("with your consent…", "we share… only when the law requires it");
+  removed. Also: Chrome's own background traffic appears in captures.
+
+**What did I decide?**
+- R2 stays a narrow, closed phrase list; OPP-115 is not R2 ground
+  truth. Optional check: compare our R2 hits with OPP-115 labels.
+  Narrow rules trade recall for precision; stated as a limitation.
+- Capture windows: R4 = load until the click; R5 = requests after the
+  click plus non-essential cookies still present at the end.
+- Accepted aliases per planted issue; several matches count once.
+- R3: covered if the company or service is named, or described so only
+  one company fits. Generic wording ("partners", "service providers")
+  is not disclosure; reported as a separate R3 count.
+- General rule: arguable cases are not findings; logged as borderline.
+- Synthetic sites stay minimal; the harness blocks browser noise.
+
+**What is next?**
+- Commit dev-01, the updated plan snapshot and this log.
+- Build dev-02 and dev-03 in the same way.
+- Draft the domain → company list and the generic-phrase list.
+- Later: `.gitattributes` for line endings; repository licence;
+  review the Institutional Architecture.
