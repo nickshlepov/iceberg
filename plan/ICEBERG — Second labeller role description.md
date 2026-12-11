@@ -2,7 +2,7 @@
 
 Dec 10, 2026 · Nick Shlepov
 
-**About 8–10 hours between February and May 2027, at your own pace. Well suited to a law student interested in privacy and technology; no technical background needed.**
+**About 10 hours between February and May 2027, at your own pace. Well suited to a law student interested in privacy and technology; no technical background needed.**
 
 ICEBERG is an applied AI research project. It tests whether a team of specialised AI agents assesses a website's privacy practices better than a single AI agent. To measure that fairly, every test website has an *answer key*: the list of privacy problems that really are there.
 
@@ -14,10 +14,9 @@ Right now one person, the researcher, writes those answer keys. That is a weakne
 | --- | --- | --- | --- |
 | 1. Briefing | A short call to walk through the written rules and two worked examples | Early February | 30 minutes |
 | 2. Label sample test sites | For about 6 fictional test websites, list the privacy problems you find using the written rules. You work blind: you do not see the researcher's answer key | February | about 4 hours |
-| 3. Check sample sentences | For about 50 sentences taken from real privacy policies, mark whether each meets one specific rule (for example, a catch-all phrase such as "for any purpose") | February | about 1 hour |
-| 4. Check municipal labels | For 16 Ontario municipal websites, review the researcher's labels and mark any you disagree with | Late March or early May, outside exam season | about 3–4 hours |
+| 3. Check municipal labels | For 8 Ontario municipal websites, review the researcher's labels and mark any you disagree with | Late March or early May, outside exam season | about 3–4 hours |
 
-That is about 8–10 hours in total. Everything is done from your own computer, using a simple spreadsheet and a web browser. Where you and the researcher disagree, the disagreement is recorded, not overruled: it is part of the result.
+That is about 10 hours in total. Everything is done from your own computer. For each website you receive a readable evidence page: the privacy notice, a screenshot of the cookie banner, and plain-language lists of the cookies and connections the site made, each with the company behind it. A short reference sheet and a simple spreadsheet are provided. Where you and the researcher disagree, the disagreement is recorded, not overruled: it is part of the result.
 
 ## Who fits
 
@@ -41,7 +40,7 @@ That is about 8–10 hours in total. Everything is done from your own computer, 
 
 ## Timeline, what you get, contact
 
-**Timeline:** confirm by 31 January 2027. Steps 1 to 3 in February; step 4 in late March or early May, outside exam season.
+**Timeline:** confirm by 31 January 2027. Steps 1 and 2 in February; step 3 in late March or early May, outside exam season.
 
 **What you get:** this is a volunteer role and is unpaid. With your permission, you will be named as second labeller in the research log and acknowledged in any write-up or paper that comes from the project. This is an acknowledgement, not authorship. If you complete the work, the researcher is glad to provide a reference. You also get an inside view of how AI research is tested, and you can see the results first.
 

@@ -61,7 +61,7 @@ Every arm receives the same evidence for each site and returns the same structur
 | Access | Claude Console API, prepaid credits, auto-reload off | OpenAI API platform, monthly spend cap |
 | Share of budget | about 70% of the budget | about 30% of the budget |
 
-- **Estimated running budget:** about US$100 per month started, counted from 1 January 2027 across both API accounts (both bill in US dollars; a Canadian card adds currency conversion). That is about US$100 by the end of January, US$200 by the end of February, US$300 by the end of March. Unspent budget carries forward, so a frugal January and February can cover a heavier March. This is an estimate, not a hard stop: an overrun of up to about 20% is acceptable; beyond that, work pauses until a decision is made and logged (confirmed 10 December). The Claude Pro and ChatGPT Plus subscriptions are for development and design only; they do not run the experiment.
+- **Estimated running budget:** about US$100 (about C$140) per month started, counted from 1 January 2027 across both API accounts (both bill in US dollars; a Canadian card adds currency conversion). That is about US$100 by the end of January, US$200 by the end of February, US$300 by the end of March. Unspent budget carries forward, so a frugal January and February can cover a heavier March. This is an estimate, not a hard stop: an overrun of up to about 20% is acceptable; beyond that, work pauses until a decision is made and logged (confirmed 10 December). The Claude Pro and ChatGPT Plus subscriptions are for development and design only; they do not run the experiment.
 - **Mid-range models** for test runs; top-tier only if the pilot shows it fits the budget.
 - **Pilot first:** all three arms on 5 development sites, then project the cost per site to the full test set before any test run. The budget split is adjusted on pilot evidence.
 - **Batch processing** where available, since experiments run in the afternoon and are reviewed in the evening.
@@ -99,7 +99,7 @@ Three sources, each answering a different part of the question.
 - **Licence:** research, teaching and scholarship only, in the spirit of CC BY-NC. Commercial use of the annotations needs a separate CMU licence. Any publication must cite Wilson et al. (ACL 2016); the authors ask for copies of papers that use it.
 - **Scope:** 115 US website policies collected in 2015, annotated by US law graduate students. Useful for checking the method; not representative of Ontario municipal sites.
 - **Purpose labels:** a closed list of 11 values. "Other" means a specific purpose not on the list. "Unspecified" means "not explicitly stated or is unclear" and is also the fallback when annotators disagree, so it mixes R1, R2 and disagreement. Value spelling is inconsistent across categories and must be normalised.
-- **Use:** not R2 ground truth. R2 stays a narrow, closed phrase list. Optional sanity check before the freeze: for sentences our R2 rule flags in OPP-115 policies, compare against the annotators' purpose labels; mostly "Unspecified" supports the rule, specific purposes warn of false positives. Narrow R2 favours precision over recall; missed vague purposes are reported as a limitation.
+- **Use** *(confirmed 11 December)*: an automatic **R1 check on real policies**. OPP-115's categories map onto R1's five elements: purposes → First Party Collection/Use; sharing → Third Party Sharing/Collection; retention → Data Retention; rights → User Access, Edit and Deletion; contact → Other: Privacy contact information. The arms read real policy text and their R1 findings are compared with what three independent annotators found. Code only; no labeller work. Not used as R2 ground truth; the R2 comparison stays optional. Narrow rules favour precision over recall; missed cases are reported as a limitation.
 
 **Second labeller (decided 10 December):** not yet identified; to be found by 31 January 2027, before any answer key is frozen. The role is unpaid and kept to a minimum of time. A one-page role description sets out the scope.
 
@@ -153,6 +153,8 @@ The definition is deliberately narrow, so that it is decidable and hard for a re
 
 **Arguable cases are not findings** *(confirmed 11 December)*. Every rule in this rubric is written to leave no grey area. A case that a reasonable person could argue either way is logged as "borderline" with its rule, counted in the report, and never scored as an issue. Where a description could reasonably identify the company or purpose, the benefit of the doubt goes to the site. This trades recall for precision; missed cases are reported as a limitation.
 
+**Working rule for safeguards** *(11 December)*. A new safeguard is added only if, without it, the main result would be wrong, not merely arguable. Everything else is recorded as a limitation. This is a research project, not a legal case.
+
 R4, R5 and R6 are mostly checkable from captures and page structure, which makes them a useful test of whether the agents add anything beyond plain code.
 
 **Capture and overlap rules (confirmed 10 December):**
@@ -163,9 +165,25 @@ R4, R5 and R6 are mostly checkable from captures and page structure, which makes
 
 **Capture windows** *(confirmed 11 December)*. Before-choice evidence = requests from page load until just before the click, plus cookies at that moment; it supports R4. After-Reject evidence = requests made after the click, plus cookies left at the end of the capture; it supports R5. A non-essential cookie set before the click and still present at the end is R5, because the site could have removed it. R4 and R5 are separate issues and can both apply to the same cookie or domain; matching on type + location keeps them apart.
 
-**Development sites:** three fictional sites, dev-01 to dev-03, each with three planted issues and two false signals. Their answer keys are kept in a separate private document and never published before the freeze.
+**Synthetic sites: sizes and building** *(confirmed 11 December)*. Development set: about 10 sites (dev-01 and dev-02 hand-built; the rest from the generator; 5 used for the cost pilot). Held-out test set: 30 sites. No power simulation: if the result is inconclusive, that is reported. Sites are built by a **site generator** from short spec files (layout, banner type, notice sentences, trackers and their timing); the generator writes the answer key from the spec. dev-01 and dev-02 are its first test cases: it must reproduce their captures exactly. Development answer keys are kept in a private document and never published before the freeze.
 
-**Build notes** *(11 December)*. Synthetic sites are minimal: each produces exactly what its answer key lists and nothing else; realism matters on the real municipal sites. Pages call real third-party addresses, but the capture harness answers them with local stand-in scripts, so no traffic reaches the real services. The harness turns off the browser's own background services and records only requests made by the page.
+**Test material** *(confirmed 11 December)*. The 30 test specs, notice text, banner wording and answer keys are written from a short brief by a model from a company that runs none of the arms (Gemini, or another third company), in a fresh session with training on chats turned off. The brief gives the rubric, the generator's catalogue of blocks and distribution rules only (every rule covered, some overlaps, 1–2 false signals per site, a few sites with no issues), and no example sentences or dev material. Test sites also use 2–3 tracker vendors that never appear in dev. A reviewer model in a fresh session checks each key against the rubric and flags problems; only the builder rewrites; at most 3 rounds, after which the researcher fixes or drops the site. Cookie and request behaviour is checked by machine against each spec. The researcher approves the final set; the second labeller checks 6 test sites blind. The brief is written after the generator exists.
+
+**Build and harness rules** *(11 December)*. Synthetic sites are minimal: each produces exactly what its answer key lists; realism matters on the real municipal sites. Every tracking ID in a synthetic site is deliberately invalid (for example `G-TEST-ICEBERG`, `000000000000000`), so a visit outside the harness can never send data into someone else's account. Pages call real third-party addresses, and the capture harness answers them with local stand-in scripts. **No real traffic, two locks:** the capture browser uses no proxy, and no outside address exists for it except the local test server. Every capture logs any connection attempt not answered by a stand-in; a capture with any such attempt is invalid and is re-run. Any change to a shared stand-in means re-capturing every site. Layout of `data/synthetic/`: `sites/`, `stubs/`, `clickpaths/`, `specs/`, with the rules in its README.
+
+## Evidence bundle
+
+The evidence bundle is everything an analyst may see about one site *(confirmed 11 December)*. The harness captures it once; every arm, the rule-based baseline and the second labeller receive the identical bundle. Nothing outside the bundle may be used.
+
+| Part | Contents | Used for |
+| --- | --- | --- |
+| Notice | Privacy notice as plain text, headings kept, sentences numbered | R1, R2, R3, R7 |
+| Banner, first screen | Banner text; each control with its type (button, link, text) and label; a screenshot | R6 |
+| Before choice | Cookies present at the click; third-party requests from load until the click | R3, R4 |
+| After Reject | Requests after the click; cookies left at the end | R3, R5 |
+| After Accept | Requests after the click; cookies left at the end | R3, R7 |
+
+Each cookie and domain carries a plain-language description from the fixed reference list: the company that runs it and what that company says it is for, or "not on the reference list". Descriptions state facts, never judgements such as "essential" or "tracking". Not in the bundle: source code, labels, answer keys, click paths. Format: one JSON file plus the screenshot, hashed at capture; for the second labeller the same JSON is shown as a readable page. Synthetic bundles may be published after the runs; municipal bundles stay in the git-ignored `runs/municipal/`.
 
 ## Metrics and thresholds
 

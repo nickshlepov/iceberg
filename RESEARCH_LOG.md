@@ -190,3 +190,60 @@ planted issues.
 - Draft the domain → company list and the generic-phrase list.
 - Later: `.gitattributes` for line endings; repository licence;
   review the Institutional Architecture.
+
+---
+
+## 2026-12-11 — Session 2 (afternoon): dev-02, folder layout, scope
+
+**What was I trying to learn?**
+Whether dev-02 can be built cleanly, and what the full synthetic
+pipeline (sizes, test material, labeller work) really costs.
+
+**What did I do?**
+- Built dev-02 (Quillmoor Public Library) and test-captured it.
+- Restructured `data/synthetic/` into `sites/`, `stubs/`, `clickpaths/`,
+  `specs/`, with a README of rules.
+- Replaced all tracking IDs in the sites with invalid values.
+- Defined the evidence bundle; checked OPP-115's categories against R1.
+- Reviewed labeller workload, set sizes and how test sites get written.
+
+**What did I see?**
+- The first dev-02 draft put the map before any choice: a planted grey
+  area (arguable R4). Moved it to load after Accept only.
+- Real-traffic leak in the test tool: Chrome opened early connections to
+  the real OpenStreetMap, outside the request interception; then, through
+  the workspace proxy, past the "no outside address" setting too. Fixed
+  with two locks (no proxy, no outside addresses); two clean runs.
+- Random tracking IDs could belong to real accounts. Now invalid.
+- A shared stand-in change (Meta sets `_fbp`) altered dev-01; re-captured,
+  still matches; `_fbp` added as an alias.
+- Plan gaps: test-set size never stated; dev set 3 vs pilot of 5.
+- Labeller workload was underestimated (~12–15 h, not 8–10).
+- OPP-115 categories map directly onto R1's five elements.
+- I was adding safeguards faster than value: the project was drifting
+  from research into a fortress, and away from code.
+
+**What did I decide?**
+- Capture rule: two locks always; any unanswered connection attempt
+  invalidates a capture. Tracking IDs in synthetic sites are invalid.
+- Evidence bundle: notice, banner first screen, three captures, with
+  plain-language company descriptions; identical for arms, baseline
+  and labeller; no source code.
+- Sizes: dev ~10, test 30; no power simulation.
+- Sites come from a generator; dev-01 and dev-02 are its test cases.
+- Test material: written by a third-company model (not Claude, not
+  OpenAI) from a brief; reviewer flags, builder rewrites, max 3 rounds;
+  behaviour checked by machine; 2–3 vendors unseen in dev.
+- Labeller: 6 test sites + 8 municipal sites, ~10 h; sentence task
+  dropped. Role description updated.
+- OPP-115: automatic R1 check on real policies.
+- Budget wording: US$100 (about C$140) per month.
+- Working rule: add a safeguard only if the result would otherwise be
+  wrong, not merely arguable.
+
+**What is next?**
+- Code: `src/capture` (harness → evidence bundle), then the generator,
+  then arm A on dev-01 and dev-02.
+- Then: the brief for the test-set builder (after the generator exists).
+- Reference list (domain/cookie → company → stated purpose) and the
+  generic-phrase list.
