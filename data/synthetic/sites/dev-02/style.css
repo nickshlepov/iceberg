@@ -1,0 +1,14 @@
+body { font-family: Georgia, serif; margin: 0; color: #222; line-height: 1.5; }
+header { background: #5a2d0c; color: #fff; padding: 12px 24px; }
+header .site-name { font-size: 1.4em; margin: 0 0 6px; font-weight: bold; }
+nav a { color: #fff; margin-right: 16px; }
+main { max-width: 760px; padding: 16px 24px 160px; }
+footer { padding: 12px 24px; font-size: 0.9em; color: #555; }
+iframe { border: 1px solid #ccc; }
+.banner { position: fixed; left: 0; right: 0; bottom: 0; background: #fbf7f2;
+          border-top: 1px solid #ccc; padding: 16px 24px; }
+.banner [hidden], .banner[hidden] { display: none; }
+.banner-buttons { display: flex; gap: 12px; }
+.btn { font-size: 1em; padding: 8px 20px; border: 1px solid #5a2d0c;
+       background: #5a2d0c; color: #fff; border-radius: 4px; cursor: pointer; }
+.btn-quiet { background: #fff; color: #5a2d0c; }

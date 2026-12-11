@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quillmoor Public Library</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="js/site.js"></script>
+</head>
+<body>
+  <header>
+    <p class="site-name">Quillmoor Public Library</p>
+    <nav>
+      <a href="index.html">Home</a>
+      <a href="events.html">Events</a>
+      <a href="privacy.html">Privacy</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>Welcome to the library</h1>
+    <p>Borrow books, films and games, use our computers, or join a program.
+       Your library card is free for everyone who lives in Quillmoor.</p>
+
+    <h2>Hours</h2>
+    <p>Monday to Thursday 10 a.m. to 8 p.m. · Friday and Saturday 10 a.m. to 5 p.m. ·
+       Sunday closed.</p>
+
+    <h2>Find us</h2>
+    <p>48 Harbour Road, Quillmoor</p>
+    <div id="map" data-src="https://www.openstreetmap.org/export/embed.html?bbox=-79.6921%2C44.3871%2C-79.6801%2C44.3931&amp;layer=mapnik"></div>
+  </main>
+
+  <footer>
+    <p>© Quillmoor Public Library · <a href="privacy.html">Privacy notice</a></p>
+  </footer>
+
+  <div id="consent-banner" class="banner" role="dialog" aria-label="Cookie choices" hidden>
+    <div id="banner-main">
+      <p>We use cookies on this website. <a href="privacy.html">Privacy notice</a></p>
+      <div class="banner-buttons">
+        <button type="button" id="consent-accept-all" class="btn">Accept all</button>
+        <button type="button" id="consent-settings" class="btn btn-quiet">Settings</button>
+      </div>
+    </div>
+    <div id="banner-settings" hidden>
+      <p><strong>Cookie settings</strong></p>
+      <p><label><input type="checkbox" checked disabled> Necessary (always on)</label></p>
+      <p><label><input type="checkbox" id="consent-marketing"> Marketing</label></p>
+      <div class="banner-buttons">
+        <button type="button" id="consent-save" class="btn">Save choices</button>
+        <button type="button" id="consent-reject-all" class="btn">Reject all</button>
+      </div>
+    </div>
+  </div>
+  <script src="js/consent.js"></script>
+</body>
+</html>

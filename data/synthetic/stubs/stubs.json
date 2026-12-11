@@ -1,0 +1,5 @@
+{
+  "www.googletagmanager.com": {"file": "gtag.js", "type": "application/javascript"},
+  "connect.facebook.net": {"file": "fbevents.js", "type": "application/javascript"},
+  "www.openstreetmap.org": {"file": "osm-embed.html", "type": "text/html"}
+}

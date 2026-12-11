@@ -1,0 +1,5 @@
+{
+  "start": "index.html",
+  "accept": ["#consent-accept-all"],
+  "reject": ["#consent-settings", "#consent-reject-all"]
+}

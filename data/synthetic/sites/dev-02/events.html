@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Events · Quillmoor Public Library</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="js/site.js"></script>
+</head>
+<body>
+  <header>
+    <p class="site-name">Quillmoor Public Library</p>
+    <nav>
+      <a href="index.html">Home</a>
+      <a href="events.html">Events</a>
+      <a href="privacy.html">Privacy</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>Events</h1>
+    <ul>
+      <li>Story time for ages 3 to 5: Tuesdays and Saturdays at 10:30 a.m.</li>
+      <li>Tech help drop-in: Wednesdays, 2 to 4 p.m.</li>
+      <li>Book club: last Thursday of the month, 7 p.m.</li>
+    </ul>
+    <h2>Register for an event</h2>
+    <form>
+      <p><label>Name <input type="text" name="name"></label></p>
+      <p><label>Email <input type="email" name="email"></label></p>
+      <p><button type="button" class="btn">Register</button></p>
+    </form>
+  </main>
+
+  <footer>
+    <p>© Quillmoor Public Library · <a href="privacy.html">Privacy notice</a></p>
+  </footer>
+
+  <div id="consent-banner" class="banner" role="dialog" aria-label="Cookie choices" hidden>
+    <div id="banner-main">
+      <p>We use cookies on this website. <a href="privacy.html">Privacy notice</a></p>
+      <div class="banner-buttons">
+        <button type="button" id="consent-accept-all" class="btn">Accept all</button>
+        <button type="button" id="consent-settings" class="btn btn-quiet">Settings</button>
+      </div>
+    </div>
+    <div id="banner-settings" hidden>
+      <p><strong>Cookie settings</strong></p>
+      <p><label><input type="checkbox" checked disabled> Necessary (always on)</label></p>
+      <p><label><input type="checkbox" id="consent-marketing"> Marketing</label></p>
+      <div class="banner-buttons">
+        <button type="button" id="consent-save" class="btn">Save choices</button>
+        <button type="button" id="consent-reject-all" class="btn">Reject all</button>
+      </div>
+    </div>
+  </div>
+  <script src="js/consent.js"></script>
+</body>
+</html>
