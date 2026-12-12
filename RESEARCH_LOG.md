@@ -282,3 +282,60 @@ Chromium; ran `python -m src.capture.capture dev-01 dev-02`.
 
 **What is next?**
 Evidence bundle (`src/bundle/`), then the generator's first step.
+
+---
+
+## 2026-12-12 — Session 3: Claude Code, regression tests, evidence bundle
+
+**What was I trying to learn?**
+Whether an AI coding assistant inside PyCharm can do the typing while
+I keep the decisions, and whether the evidence bundle is readable by a
+non-technical person.
+
+**What did I do?**
+- Installed Claude Code and its PyCharm plugin (subscription login, not
+  the API budget); fixed PATH; set manual mode.
+- Wrote `CLAUDE.md` so the assistant in PyCharm works from the same
+  project rules as the planning chat.
+- First edit through it: the capture browser always closes on errors.
+- Added automatic regression tests: expected capture facts per dev site
+  (facts only, no labels), checked by pytest. Saw them pass and fail.
+- Built the evidence bundle (`src/bundle/`): notice with numbered
+  sentences, banner first screen with screenshot, three visits with
+  plain-language descriptions from a reference list that quotes each
+  company's own documentation. Harness 0.2.0. 14 tests passing.
+- Read dev-02's readable page myself with the rubric ("frying-pan test").
+
+**What did I see?**
+- Reading diffs line by line is not my job; approving intent is.
+- The assistant softened Meta's own words ("track visitor activity")
+  into a paraphrase. Quoting the company directly is more factual.
+- Frying-pan test: I found all three planted issues on dev-02 and left
+  both decoys alone, but flagged the site's own choice cookie
+  (`qpl_cookie_choice`) as R3/R5 — a false positive. Cause: the rubric
+  did not say clearly how a site's own cookies are judged, and "not on
+  the reference list" read like a warning.
+- A labeller needs basic IT literacy, not "no technical background".
+
+**What did I decide?**
+- Roles: Researcher (me) decides and approves; Research Partner (chat)
+  method, plan, log; Engineer (Claude Code) writes and runs code with
+  my approval; Referee (tests) checks automatically.
+- Every change is explained in plain words (what, why, which files,
+  can results change, how verified); I approve on that, not on diffs.
+- Reference descriptions quote companies verbatim with attribution;
+  the verdict-word ban applies to our own wording only.
+- Rubric: after Reject only necessary cookies are allowed, whoever sets
+  them. R3 is about outside companies; the site's own cookies are judged
+  under R4/R5. A choice-storing cookie is necessary. A missing
+  description is not evidence by itself.
+- Bundle wording for unknown items: "No description available".
+- Sentence citations as `notice#S12`; after-click tables say what the
+  browser "held", not when a cookie was set.
+- Pilot check: if Arm A scores near the ceiling on dev, make test sites
+  harder, not the bundle vaguer.
+- Role description: basic IT literacy needed.
+
+**What is next?**
+- Generator, first step: spec format and a spec that reproduces dev-01.
+- Then Arm A on dev-01 and dev-02.
