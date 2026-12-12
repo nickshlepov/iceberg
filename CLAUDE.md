@@ -7,6 +7,9 @@ v0 covers privacy only. The research plan in `plan/` is the reference for
 every method decision; if code and plan disagree, ask, don't guess.
 
 ## How we work
+- For every change, state in plain words: what changes and why, which files 
+  it touches, whether it can change any result, and how it was verified. 
+  Nick approves on that basis, not on the diff.
 - Nick owns the research. Before changing anything, explain in plain words
   what the change is for and how it fits; then wait for his approval.
 - Never edit, create, delete or run anything Nick has not asked for.

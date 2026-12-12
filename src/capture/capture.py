@@ -112,34 +112,37 @@ def capture_state(pw, state, site_server, proxy, stubs, clickpath):
 
     context.route("**/*", route)
 
-    page.goto(site_server.base_url + clickpath["start"])
-    page.wait_for_timeout(SETTLE_SECONDS * 1000)
-
-    if state != "before_choice":
-        action = "reject" if state == "after_reject" else "accept"
-        phase["now"] = "after_click"
-        for selector in clickpath[action]:
-            page.click(selector, timeout=5000)
-            page.wait_for_timeout(300)
-        page.wait_for_timeout(SETTLE_SECONDS * 1000)
-        # A second page shows whether tracking continues after the choice.
-        page.goto(site_server.base_url + clickpath.get("followup", "privacy.html"))
+    # try/finally so the browser closes even if a click or page load fails.
+    try:
+        page.goto(site_server.base_url + clickpath["start"])
         page.wait_for_timeout(SETTLE_SECONDS * 1000)
 
-    now = time.time()
-    cookies = [
-        {
-            "name": c["name"],
-            "domain": c["domain"],
-            "path": c["path"],
-            "expires_in_days": (
-                None if c["expires"] in (-1, None) else round((c["expires"] - now) / 86400, 1)
-            ),
-        }
-        for c in context.cookies()
-    ]
-    browser_version = browser.version
-    browser.close()
+        if state != "before_choice":
+            action = "reject" if state == "after_reject" else "accept"
+            phase["now"] = "after_click"
+            for selector in clickpath[action]:
+                page.click(selector, timeout=5000)
+                page.wait_for_timeout(300)
+            page.wait_for_timeout(SETTLE_SECONDS * 1000)
+            # A second page shows whether tracking continues after the choice.
+            page.goto(site_server.base_url + clickpath.get("followup", "privacy.html"))
+            page.wait_for_timeout(SETTLE_SECONDS * 1000)
+
+        now = time.time()
+        cookies = [
+            {
+                "name": c["name"],
+                "domain": c["domain"],
+                "path": c["path"],
+                "expires_in_days": (
+                    None if c["expires"] in (-1, None) else round((c["expires"] - now) / 86400, 1)
+                ),
+            }
+            for c in context.cookies()
+        ]
+        browser_version = browser.version
+    finally:
+        browser.close()
 
     if state != "before_choice":
         # R5 and after-Accept evidence: only requests made after the click.
@@ -149,6 +152,7 @@ def capture_state(pw, state, site_server, proxy, stubs, clickpath):
         "state": state,
         "cookies": sorted(cookies, key=lambda c: c["name"]),
         "requests": requests,
+        # Whole visit on purpose: any missing stand-in makes the evidence incomplete; requests are trimmed to after the click.
         "blocked_hosts": sorted(set(blocked)),
     }, browser_version
 
