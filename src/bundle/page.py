@@ -46,10 +46,11 @@ img.banner { max-width: 100%; border: 1px solid #c9d1d7; border-radius: 4px; }
 """
 
 
-def _description(desc, what: str) -> str:
-    """Plain-language sentence(s) for a reference entry or "not on the reference list"."""
+def _description(desc) -> str:
+    """Plain-language sentence(s) for a reference entry, or the bare
+    "No description available" text, shown as it is with nothing added."""
     if isinstance(desc, str):
-        return f"This {what} is {escape(desc)}."
+        return f"{escape(desc)}."
     sources = "<br>".join(escape(s) for s in desc["sources"])
     return (
         f"It belongs to {escape(desc['run_by'])}, as part of {escape(desc['service'])}. "
@@ -116,7 +117,7 @@ def _state(name: str, state: dict) -> str:
         rows = "\n".join(
             f"<tr><td>{COOKIE_LEAD[name]} a cookie called <code>{escape(c['name'])}</code>, "
             f"set for <code>{escape(c['domain'])}</code>. {_lifetime(c)}</td>"
-            f"<td>{_description(c['description'], 'cookie')}</td></tr>"
+            f"<td>{_description(c['description'])}</td></tr>"
             for c in state["cookies"]
         )
         cookies = f"<table><tr><th>What was observed</th><th>What the reference list says</th></tr>\n{rows}\n</table>"
@@ -137,7 +138,7 @@ def _state(name: str, state: dict) -> str:
             rows.append(
                 f"<tr><td>{REQUEST_LEAD[name]} {n} request{'s' if n != 1 else ''} to "
                 f"<code>{escape(tp['host'])}</code>.<div class='source'>{paths}</div></td>"
-                f"<td>{_description(tp['description'], 'website')}</td></tr>"
+                f"<td>{_description(tp['description'])}</td></tr>"
             )
         hosts = (
             "<table><tr><th>What was observed</th><th>What the reference list says</th></tr>\n"

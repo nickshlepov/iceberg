@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from src.bundle.bundle import (
-    NOT_LISTED,
+    NO_DESCRIPTION,
     REFERENCE_FILE,
     WINDOWS,
     BundleError,
@@ -62,7 +62,7 @@ def test_every_cookie_and_host_is_described(built):
         items = [("cookie", c["name"], c["description"]) for c in state["cookies"]]
         items += [("host", t["host"], t["description"]) for t in state["third_parties"]]
         for kind, key, desc in items:
-            ok = desc == NOT_LISTED or (
+            ok = desc == NO_DESCRIPTION or (
                 isinstance(desc, dict) and all(desc.get(k) for k in ("run_by", "service", "says", "sources"))
             )
             if not ok:
@@ -70,7 +70,7 @@ def test_every_cookie_and_host_is_described(built):
         # every host that received a request appears in the described list
         requested = {r["host"] for r in state["third_party_requests"]}
         assert requested == {t["host"] for t in state["third_parties"]}, name
-    assert not undescribed, f"no description or '{NOT_LISTED}': {undescribed}"
+    assert not undescribed, f"neither a reference entry nor '{NO_DESCRIPTION}': {undescribed}"
 
 
 def test_notice_has_numbered_sentences(built):
@@ -127,7 +127,7 @@ def test_no_verdict_words_in_reference_or_page_wording():
     reference = json.loads(REFERENCE_FILE.read_text(encoding="utf-8"))
     sources = {
         "reference.json (outside quotes)": " ".join(_our_wording(s) for s in _strings(reference)),
-        "bundle.py state descriptions": " ".join(WINDOWS.values()) + " " + NOT_LISTED,
+        "bundle.py state descriptions": " ".join(WINDOWS.values()) + " " + NO_DESCRIPTION,
         "page.py": (BUNDLE_SRC / "page.py").read_text(encoding="utf-8"),
     }
     found = [

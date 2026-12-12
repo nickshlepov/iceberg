@@ -1,5 +1,5 @@
 {
-  "about": "Fixed reference list for evidence bundles: who runs each cookie or domain and what that company or project says it is for. Company wording is quoted verbatim, with attribution; only the text outside quotation marks is ours. Anything not listed here is described as \"not on the reference list\".",
+  "about": "Fixed reference list for evidence bundles: who runs each cookie or domain and what that company or project says it is for. Company wording is quoted verbatim, with attribution; only the text outside quotation marks is ours. Anything not listed here is described as \"No description available\".",
   "checked": "2026-12-12",
   "matching": {
     "cookies": "Exact name, or a prefix when the entry ends in * (\"_ga_*\" covers \"_ga_TEST-ICEBERG\").",

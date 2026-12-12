@@ -2,7 +2,7 @@
 
 Dec 10, 2026 · Nick Shlepov
 
-**About 10 hours between February and May 2027, at your own pace. Well suited to a law student interested in privacy and technology; no technical background needed.**
+**About 10 hours between February and May 2027, at your own pace. Well suited to a law student interested in privacy and technology; basic IT literacy needed.**
 
 ICEBERG is an applied AI research project. It tests whether a team of specialised AI agents assesses a website's privacy practices better than a single AI agent. To measure that fairly, every test website has an *answer key*: the list of privacy problems that really are there.
 
@@ -20,9 +20,9 @@ That is about 10 hours in total. Everything is done from your own computer. For 
 
 ## Who fits
 
-**You need:** care and patience, comfort following written rules exactly, and basic computer skills.
+**You need:** care and patience, comfort following written rules exactly, basic IT literacy, and comfort reading light technical material, such as a plain-language list of cookies and the companies behind them.
 
-**You don't need:** a background in privacy, law, programming or AI. **Law students are especially welcome:** the work is close to how real privacy-policy datasets are labelled, and it gives practical experience at the meeting point of privacy and AI.
+**You don't need:** a background in privacy, law, programming or AI; the briefing covers what you need. **Law students are especially welcome:** the work is close to how real privacy-policy datasets are labelled, and it gives practical experience at the meeting point of privacy and AI.
 
 **Not legal advice:** labelling follows written research rules. It is not legal advice, does not involve legal opinions, and creates no lawyer–client relationship with anyone.
 

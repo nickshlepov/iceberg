@@ -31,7 +31,9 @@ from src.bundle.page import render_page
 BUNDLE_FORMAT = "0.1.0"
 BUNDLES_DIR = REPO / "runs" / "bundles"
 REFERENCE_FILE = REPO / "data" / "reference" / "reference.json"
-NOT_LISTED = "not on the reference list"
+# For a cookie or domain not on the reference list. Deliberately bare: it must
+# not suggest that anything is either wrong or fine.
+NO_DESCRIPTION = "No description available"
 
 # What each state's evidence covers, in plain words (plan: capture windows).
 WINDOWS = {
@@ -53,22 +55,22 @@ def load_reference() -> dict:
 
 
 def describe_cookie(name: str, reference: dict):
-    """Reference entry for a cookie name (exact match first, then prefix), or NOT_LISTED."""
+    """Reference entry for a cookie name (exact match first, then prefix), or NO_DESCRIPTION."""
     for entry in reference["cookies"]:
         if entry["match"] == name:
             return _public(entry)
     for entry in reference["cookies"]:
         if entry["match"].endswith("*") and name.startswith(entry["match"][:-1]):
             return _public(entry)
-    return NOT_LISTED
+    return NO_DESCRIPTION
 
 
 def describe_host(host: str, reference: dict):
-    """Reference entry for a host (the domain itself or a subdomain), or NOT_LISTED."""
+    """Reference entry for a host (the domain itself or a subdomain), or NO_DESCRIPTION."""
     for entry in reference["domains"]:
         if host == entry["match"] or host.endswith("." + entry["match"]):
             return _public(entry)
-    return NOT_LISTED
+    return NO_DESCRIPTION
 
 
 def _public(entry: dict) -> dict:

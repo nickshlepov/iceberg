@@ -153,6 +153,8 @@ The definition is deliberately narrow, so that it is decidable and hard for a re
 
 **Arguable cases are not findings** *(confirmed 11 December)*. Every rule in this rubric is written to leave no grey area. A case that a reasonable person could argue either way is logged as "borderline" with its rule, counted in the report, and never scored as an issue. Where a description could reasonably identify the company or purpose, the benefit of the doubt goes to the site. This trades recall for precision; missed cases are reported as a limitation.
 
+**Cookies and the issue types** *(12 December)*. After Reject, only necessary cookies are allowed, whoever sets them. R3 concerns outside companies only: which ones receive data, and whether the notice names them. The site's own cookies are judged under R4 and R5: if not necessary, setting one before a choice is R4 and keeping one after Reject is R5. A cookie that only stores the visitor's banner choice is necessary. A cookie with no reference description is not evidence by itself; if the other facts leave it unclear, it is arguable and not a finding.
+
 **Working rule for safeguards** *(11 December)*. A new safeguard is added only if, without it, the main result would be wrong, not merely arguable. Everything else is recorded as a limitation. This is a research project, not a legal case.
 
 R4, R5 and R6 are mostly checkable from captures and page structure, which makes them a useful test of whether the agents add anything beyond plain code.
@@ -183,7 +185,9 @@ The evidence bundle is everything an analyst may see about one site *(confirmed 
 | After Reject | Requests after the click; cookies left at the end | R3, R5 |
 | After Accept | Requests after the click; cookies left at the end | R3, R7 |
 
-Each cookie and domain carries a plain-language description from the fixed reference list: the company that runs it and what that company says it is for, or "not on the reference list". Descriptions state facts, never judgements such as "essential" or "tracking". Not in the bundle: source code, labels, answer keys, click paths. Format: one JSON file plus the screenshot, hashed at capture; for the second labeller the same JSON is shown as a readable page. Synthetic bundles may be published after the runs; municipal bundles stay in the git-ignored `runs/municipal/`.
+Each cookie and domain carries a plain-language description from the fixed reference list: the company that runs it and what that company says it is for, or "No description available". Descriptions state facts, never judgements such as "essential" or "tracking". Not in the bundle: source code, labels, answer keys, click paths. Format: one JSON file plus the screenshot, hashed at capture; for the second labeller the same JSON is shown as a readable page. Synthetic bundles may be published after the runs; municipal bundles stay in the git-ignored `runs/municipal/`.
+
+**Bundle wording and details** *(12 December)*. Notice sentences are cited by ID (`notice#S12`), not line number. After-click tables say what the browser **held** at the end of the visit ("your browser held a cookie called `_fbp`"), never when a cookie was set, because the capture records presence, not timing. Banner controls of other kinds (for example a checkbox) are recorded with their own type. **Pilot check:** if Arm A scores near the ceiling on the dev sites, test-site difficulty is raised (longer notices, subtler wording, more overlaps and false signals) before the test-set brief is written; the bundle itself is not made vaguer.
 
 ## Metrics and thresholds
 
@@ -255,7 +259,7 @@ Every arm returns, for each site, a list of findings in exactly this shape. An e
 | --- | --- |
 | `issue_type` | One of R1–R7 |
 | `location` | A fixed structure per issue type (below) |
-| `evidence` | References into the evidence bundle, such as `policy.txt#L42` or `before_choice.json#cookie:_ga` |
+| `evidence` | References into the evidence bundle, such as `notice#S12` or `before_choice.json#cookie:_ga` |
 | `statement_kind` | observation, inference or judgement |
 | `confidence` | A probability from 0 to 1 (below) |
 | `explanation` | At most two sentences |
