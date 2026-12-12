@@ -8,6 +8,7 @@ private/
 data/municipal/
 runs/municipal/
 runs/captures/
+runs/bundles/
 
 # Third-party data (downloaded, not redistributed)
 data/opp115/raw/

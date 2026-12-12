@@ -22,10 +22,17 @@ every method decision; if code and plan disagree, ask, don't guess.
 - `plan/` — exported snapshots of the plan and related documents.
 - `data/synthetic/` — fictional test sites (`sites/`), offline stand-ins
   for third-party scripts (`stubs/`), click paths (`clickpaths/`),
-  generator specs (`specs/`). Its README lists the folder's rules.
+  generator specs (`specs/`), test baselines (`expected/`). Its README lists
+  the folder's rules.
+- `data/reference/reference.json` — fixed reference list: who runs each
+  cookie or domain and what that company says it is for.
 - `data/opp115/raw/` — downloaded dataset, never committed.
 - `src/capture/` — capture harness: `python -m src.capture.capture dev-01`
-- `runs/` — outputs; `runs/captures/` and `runs/municipal/` are not committed.
+- `src/bundle/` — evidence bundle from the latest valid capture:
+  `python -m src.bundle.bundle dev-01`
+- `tests/` — `python -m pytest tests/ -v`
+- `runs/` — outputs; `runs/captures/`, `runs/bundles/` and `runs/municipal/`
+  are not committed.
 - `RESEARCH_LOG.md` — dated log, append-only.
 
 ## Rules that must never be broken

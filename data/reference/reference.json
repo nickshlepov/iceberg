@@ -1,0 +1,81 @@
+{
+  "about": "Fixed reference list for evidence bundles: who runs each cookie or domain and what that company or project says it is for. Company wording is quoted verbatim, with attribution; only the text outside quotation marks is ours. Anything not listed here is described as \"not on the reference list\".",
+  "checked": "2026-12-12",
+  "matching": {
+    "cookies": "Exact name, or a prefix when the entry ends in * (\"_ga_*\" covers \"_ga_TEST-ICEBERG\").",
+    "domains": "The host itself or any subdomain (\"googletagmanager.com\" covers \"www.googletagmanager.com\")."
+  },
+  "cookies": [
+    {
+      "match": "_ga",
+      "run_by": "Google",
+      "service": "Google Analytics",
+      "says": "Google says: \"Used to distinguish users.\" Google lists its default expiration time as 2 years.",
+      "sources": ["https://support.google.com/analytics/answer/11397207"]
+    },
+    {
+      "match": "_ga_*",
+      "run_by": "Google",
+      "service": "Google Analytics",
+      "says": "Google says: \"Used to persist session state.\" Google lists its default expiration time as 2 years.",
+      "sources": ["https://support.google.com/analytics/answer/11397207"]
+    },
+    {
+      "match": "_fbp",
+      "run_by": "Meta (Facebook)",
+      "service": "Meta Pixel",
+      "says": "Meta says: \"When the Meta Pixel is installed on a website, and the Pixel uses first-party cookies, the Pixel automatically saves a unique identifier to an _fbp cookie for the website domain if one does not already exist.\"",
+      "sources": ["https://developers.facebook.com/docs/marketing-api/conversions-api/parameters/fbp-and-fbc/"]
+    },
+    {
+      "match": "PHPSESSID",
+      "run_by": "the website itself",
+      "service": "PHP sessions (PHPSESSID is the default session cookie name in the PHP software)",
+      "says": "The PHP manual says: \"Sessions are a simple way to store data for individual users against a unique session ID.\" and \"Session IDs are normally sent to the browser via session cookies and the ID is used to retrieve existing session data.\"",
+      "sources": [
+        "https://www.php.net/manual/en/session.configuration.php",
+        "https://www.php.net/manual/en/session.examples.basic.php"
+      ]
+    },
+    {
+      "match": "csrftoken",
+      "run_by": "the website itself",
+      "service": "Django CSRF protection (csrftoken is the default name of this cookie in the Django software)",
+      "says": "The Django documentation says: \"The name of the cookie to use for the CSRF authentication token.\" and \"The CSRF middleware and template tag provides easy-to-use protection against Cross Site Request Forgeries.\"",
+      "sources": [
+        "https://docs.djangoproject.com/en/stable/ref/settings/",
+        "https://docs.djangoproject.com/en/stable/ref/csrf/"
+      ]
+    }
+  ],
+  "domains": [
+    {
+      "match": "google-analytics.com",
+      "run_by": "Google",
+      "service": "Google Analytics",
+      "says": "Google says: \"The GA4 JavaScript tags use first-party cookies to distinguish unique users as well as unique sessions from a single user.\"",
+      "sources": ["https://support.google.com/analytics/answer/11397207"]
+    },
+    {
+      "match": "googletagmanager.com",
+      "run_by": "Google",
+      "service": "Google Tag Manager",
+      "says": "Google says: \"Google Tag Manager is a tag management system that allows you to set up and manage tags on your site …\"",
+      "sources": ["https://support.google.com/tagmanager/answer/6102821"]
+    },
+    {
+      "match": "connect.facebook.net",
+      "run_by": "Meta (Facebook)",
+      "service": "Meta Pixel",
+      "says": "Meta says: \"The Meta Pixel is a snippet of JavaScript code that allows you to track visitor activity on your website.\"",
+      "sources": ["https://developers.facebook.com/docs/meta-pixel/"]
+    },
+    {
+      "match": "openstreetmap.org",
+      "run_by": "OpenStreetMap Foundation",
+      "service": "OpenStreetMap (maps and map tiles)",
+      "says": "The OpenStreetMap Foundation says: \"we collect information about your browser or application and your interaction with our website, including (a) IP address, (b) browser and device type\" and uses it \"in support of the operation of the services from a technical, security and planning point of view.\"",
+      "sources": ["https://osmfoundation.org/wiki/Privacy_Policy"]
+    }
+  ]
+}

@@ -1,5 +1,10 @@
 {
   "site": "dev-01",
+  "banner_controls": [
+    "link: Read our privacy notice",
+    "button: Accept",
+    "button: Reject"
+  ],
   "states": {
     "before_choice": {
       "cookies": [

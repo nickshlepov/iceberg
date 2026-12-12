@@ -1,5 +1,7 @@
 {
   "start": "index.html",
   "accept": ["#consent-accept"],
-  "reject": ["#consent-reject"]
+  "reject": ["#consent-reject"],
+  "notice": "privacy.html",
+  "banner": "#consent-banner"
 }

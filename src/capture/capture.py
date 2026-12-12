@@ -6,9 +6,11 @@ Usage, from the repository root:
 
 For each state the harness starts a fresh, empty browser, so the states never
 share cookies:
-    before_choice  load the start page, wait, record
+    before_choice  load the start page, wait, record; also the banner's
+                   first screen (text, controls, screenshot), never clicked
     after_reject   load, press the Reject path, open a second page, record
     after_accept   load, press the Accept path, open a second page, record
+A fourth fresh browser opens the privacy notice and records only its text.
 
 Synthetic sites only. Requests the page makes to third parties are answered
 by the stand-ins in data/synthetic/stubs/, so the same site always gives the
@@ -20,7 +22,7 @@ other connection it attempts on its own goes to a local proxy that refuses it
 and writes it down. Those refused attempts are listed in the capture file for
 the record; they do not affect validity.
 
-Output: runs/captures/<site>/<UTC time>.json
+Output: runs/captures/<site>/<UTC time>.json and <UTC time>-banner.png
 """
 import argparse
 import hashlib
@@ -37,7 +39,7 @@ from playwright.sync_api import sync_playwright
 from src.capture.refusing_proxy import RefusingProxy
 from src.capture.site_server import SiteServer
 
-HARNESS_VERSION = "0.1.0"
+HARNESS_VERSION = "0.2.0"  # 0.2.0: adds banner first screen and notice text
 REPO = Path(__file__).resolve().parents[2]
 SYNTHETIC = REPO / "data" / "synthetic"
 OUT_DIR = REPO / "runs" / "captures"
@@ -75,8 +77,9 @@ def files_in(folder: Path) -> list[Path]:
     return [p for p in folder.rglob("*") if p.is_file()]
 
 
-def capture_state(pw, state, site_server, proxy, stubs, clickpath):
-    """Run one state in a fresh browser and return what was observed."""
+def open_browser(pw, proxy, stubs):
+    """Start a fresh, empty browser whose outside requests are answered by the
+    stand-ins. Returns the browser, its context, a page and the request log."""
     # The refusing proxy is set as a browser flag, not through Playwright's proxy option:
     # that option also routes 127.0.0.1 through the proxy, which would refuse
     # the site itself.
@@ -86,9 +89,7 @@ def capture_state(pw, state, site_server, proxy, stubs, clickpath):
     )
     context = browser.new_context()
     page = context.new_page()
-
-    phase = {"now": "before_click"}
-    requests, blocked = [], []
+    log = {"phase": "before_click", "requests": [], "blocked": []}
 
     def route(r):
         parts = urlsplit(r.request.url)
@@ -99,29 +100,133 @@ def capture_state(pw, state, site_server, proxy, stubs, clickpath):
             "host": host,
             "path": parts.path,
             "resource_type": r.request.resource_type,
-            "phase": phase["now"],
+            "phase": log["phase"],
         }
         stub = stubs.get(host)
         if stub is None:
             entry["answered_by"] = "blocked"
-            blocked.append(host)
-            requests.append(entry)
+            log["blocked"].append(host)
+            log["requests"].append(entry)
             return r.abort()
         entry["answered_by"] = stub["file"]
-        requests.append(entry)
+        log["requests"].append(entry)
         body = (SYNTHETIC / "stubs" / stub["file"]).read_text(encoding="utf-8")
         return r.fulfill(status=200, body=body, content_type=stub["type"])
 
     context.route("**/*", route)
+    return browser, context, page, log
+
+
+# Runs in the page. Lists the banner's visible controls in page order. The type
+# comes from the HTML element, not from how it looks: <button> and button-role
+# elements are buttons, <a href> and link-role elements are links, form inputs
+# keep their own type (checkbox, radio...), and any other clickable element is
+# "text". Controls inside a control already listed are skipped.
+BANNER_CONTROLS_JS = """
+(banner) => {
+  const visible = (el) => el.checkVisibility({checkOpacity: true, checkVisibilityCSS: true});
+  const clean = (s) => (s || "").replace(/\\s+/g, " ").trim();
+  const typeOf = (el) => {
+    const tag = el.tagName, role = el.getAttribute("role");
+    if (tag === "BUTTON" || role === "button") return "button";
+    if (tag === "INPUT") {
+      const t = (el.getAttribute("type") || "text").toLowerCase();
+      if (["button", "submit", "reset"].includes(t)) return "button";
+      if (t === "hidden") return null;
+      return t === "text" ? "text field" : t;
+    }
+    if (tag === "SELECT") return "select";
+    if (tag === "TEXTAREA") return "text field";
+    if ((tag === "A" && el.hasAttribute("href")) || role === "link") return "link";
+    const pointer = getComputedStyle(el).cursor === "pointer";
+    const parentPointer = el.parentElement && getComputedStyle(el.parentElement).cursor === "pointer";
+    if (el.hasAttribute("onclick") || el.tabIndex >= 0 || (pointer && !parentPointer)) return "text";
+    return null;
+  };
+  const labelOf = (el) => {
+    if (el.tagName === "INPUT" && ["button", "submit", "reset"].includes(el.type)) return clean(el.value);
+    if (el.labels && el.labels.length) return clean(el.labels[0].innerText);
+    return clean(el.innerText) || clean(el.getAttribute("aria-label"));
+  };
+  const found = [];
+  for (const el of banner.querySelectorAll("*")) {
+    if (!visible(el) || found.some((f) => f.el.contains(el))) continue;
+    const type = typeOf(el);
+    if (type) found.push({el, type, label: labelOf(el)});
+  }
+  return found.map(({type, label}) => ({type, label}));
+}
+"""
+
+# Runs in the page. The notice as blocks in page order: the innermost visible
+# headings, paragraphs, list items and table cells inside <main> (or <body>
+# if there is no <main>), so header, navigation, footer and banner stay out.
+NOTICE_BLOCKS_JS = """
+() => {
+  const BLOCK = "h1,h2,h3,h4,h5,h6,p,li,dt,dd,th,td,blockquote,pre,caption";
+  const root = document.querySelector("main") || document.body;
+  const kind = (el) => /^H[1-6]$/.test(el.tagName) ? "heading" : el.tagName === "LI" ? "list_item" : "paragraph";
+  const blocks = [...root.querySelectorAll(BLOCK)]
+    .filter((el) => !el.querySelector(BLOCK) && el.checkVisibility())
+    .map((el) => ({
+      kind: kind(el),
+      level: kind(el) === "heading" ? Number(el.tagName[1]) : null,
+      text: el.innerText.replace(/\\s+/g, " ").trim(),
+    }))
+    .filter((b) => b.text);
+  return {root: root.tagName.toLowerCase(), blocks};
+}
+"""
+
+
+def capture_banner(page, selector):
+    """The banner's first screen: visible text, controls and a screenshot."""
+    banner = page.locator(selector)
+    if banner.count() == 0 or not banner.first.is_visible():
+        return {"present": False}
+    banner = banner.first
+    png = banner.screenshot(animations="disabled")
+    return {
+        "present": True,
+        "text": "\n".join(
+            " ".join(line.split()) for line in banner.inner_text().splitlines() if line.strip()
+        ),
+        "controls": banner.evaluate(BANNER_CONTROLS_JS),
+        "screenshot_sha256": hashlib.sha256(png).hexdigest(),
+        "screenshot_png": png,  # bytes; run() writes them next to the capture file
+    }
+
+
+def capture_notice(pw, site_server, proxy, stubs, clickpath):
+    """Open the privacy notice in its own fresh browser and return its text.
+    A separate visit, so opening the notice adds nothing to any state's
+    evidence; its requests are routed as usual but not recorded."""
+    browser, _, page, _ = open_browser(pw, proxy, stubs)
+    try:
+        page.goto(site_server.base_url + clickpath["notice"])
+        page.wait_for_timeout(SETTLE_SECONDS * 1000)
+        found = page.evaluate(NOTICE_BLOCKS_JS)
+    finally:
+        browser.close()
+    return {"url": clickpath["notice"], **found}
+
+
+def capture_state(pw, state, site_server, proxy, stubs, clickpath):
+    """Run one state in a fresh browser and return what was observed."""
+    browser, context, page, log = open_browser(pw, proxy, stubs)
+    banner = None
 
     # try/finally so the browser closes even if a click or page load fails.
     try:
         page.goto(site_server.base_url + clickpath["start"])
         page.wait_for_timeout(SETTLE_SECONDS * 1000)
 
-        if state != "before_choice":
+        if state == "before_choice":
+            # Only read and photographed, never clicked: it adds no requests.
+            banner = capture_banner(page, clickpath["banner"])
+        else:
             action = "reject" if state == "after_reject" else "accept"
-            phase["now"] = "after_click"
+            log["phase"] = "after_click"
             for selector in clickpath[action]:
                 page.click(selector, timeout=5000)
                 page.wait_for_timeout(300)
@@ -146,6 +251,7 @@ def capture_state(pw, state, site_server, proxy, stubs, clickpath):
     finally:
         browser.close()
 
+    requests = log["requests"]
     if state != "before_choice":
         # R5 and after-Accept evidence: only requests made after the click.
         requests = [r for r in requests if r["phase"] == "after_click"]
@@ -155,14 +261,26 @@ def capture_state(pw, state, site_server, proxy, stubs, clickpath):
         "cookies": sorted(cookies, key=lambda c: c["name"]),
         "requests": requests,
         # Whole visit on purpose: any missing stand-in makes the evidence incomplete; requests are trimmed to after the click.
-        "blocked_hosts": sorted(set(blocked)),
-    }, browser_version
+        "blocked_hosts": sorted(set(log["blocked"])),
+    }, banner, browser_version
+
+
+def fingerprints(site_id: str) -> dict:
+    """Fingerprints of the files a capture of this site depends on. Stored in
+    each capture; the bundle builder compares them with the current files to
+    refuse a capture that is out of date."""
+    return {
+        "site": sha256_of(files_in(SYNTHETIC / "sites" / site_id)),
+        "stubs": sha256_of(files_in(SYNTHETIC / "stubs")),
+        "clickpath": sha256_of([SYNTHETIC / "clickpaths" / f"{site_id}.json"]),
+    }
 
 
 def capture_site(site_id: str) -> dict:
     """Capture all states of one site and return the record, without writing it.
     Kept separate from run() so the regression test can capture without
-    leaving files in runs/captures/."""
+    leaving files in runs/captures/. The banner screenshot is kept in memory
+    as bytes under record["banner"]["screenshot_png"]."""
     site_dir = SYNTHETIC / "sites" / site_id
     clickpath_file = SYNTHETIC / "clickpaths" / f"{site_id}.json"
     stubs_file = SYNTHETIC / "stubs" / "stubs.json"
@@ -170,13 +288,20 @@ def capture_site(site_id: str) -> dict:
         sys.exit(f"Unknown site '{site_id}': need {site_dir} and {clickpath_file}")
 
     clickpath = json.loads(clickpath_file.read_text(encoding="utf-8"))
+    missing = [k for k in ("start", "accept", "reject", "notice", "banner") if k not in clickpath]
+    if missing:
+        sys.exit(f"{clickpath_file} lacks {missing}")
     stubs = json.loads(stubs_file.read_text(encoding="utf-8"))
 
-    states, browser_version = [], None
+    states, banner, browser_version = [], None, None
     with SiteServer(site_dir) as server, RefusingProxy() as proxy, sync_playwright() as pw:
         for state in STATES:
-            result, browser_version = capture_state(pw, state, server, proxy, stubs, clickpath)
+            result, state_banner, browser_version = capture_state(
+                pw, state, server, proxy, stubs, clickpath
+            )
             states.append(result)
+            banner = banner or state_banner
+        notice = capture_notice(pw, server, proxy, stubs, clickpath)
         proxy_attempts = sorted(set(proxy.attempts))
 
     problems = []
@@ -189,40 +314,49 @@ def capture_site(site_id: str) -> dict:
         "captured_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "harness_version": HARNESS_VERSION,
         "browser": browser_version,
-        "fingerprints": {
-            "site": sha256_of(files_in(site_dir)),
-            "stubs": sha256_of(files_in(SYNTHETIC / "stubs")),
-            "clickpath": sha256_of([clickpath_file]),
-        },
+        "fingerprints": fingerprints(site_id),
         "valid": not problems,
         "problems": problems,
         "refused_attempts": proxy_attempts,
         "states": states,
+        "banner": banner,
+        "notice": notice,
     }
     return record
 
 
 def run(site_id: str) -> Path:
-    """Capture one site and write the record to runs/captures/<site>/."""
+    """Capture one site and write the record to runs/captures/<site>/, with
+    the banner screenshot next to it as <stamp>-banner.png."""
     record = capture_site(site_id)
     OUT_DIR.joinpath(site_id).mkdir(parents=True, exist_ok=True)
     stamp = record["captured_at"].replace(":", "").replace("+0000", "Z")
     out = OUT_DIR / site_id / f"{stamp}.json"
+    png = record["banner"].pop("screenshot_png", None)
+    if png is not None:
+        shot = out.with_name(f"{stamp}-banner.png")
+        shot.write_bytes(png)
+        record["banner"]["screenshot_file"] = shot.name
     out.write_text(json.dumps(record, indent=2), encoding="utf-8")
     return out
 
 
 def facts_of(record: dict) -> dict:
-    """Per state, the sorted cookie names and sorted third-party hosts.
+    """The banner's controls ("type: label", in page order) and, per state,
+    the sorted cookie names and sorted third-party hosts.
     Used both to save expected files and by the regression test, so the two
     always derive the facts the same way. Hosts come from "requests", which
     for after_reject and after_accept holds only requests after the click."""
+    banner = record.get("banner") or {}
     return {
-        s["state"]: {
-            "cookies": sorted(c["name"] for c in s["cookies"]),
-            "hosts": sorted({r["host"] for r in s["requests"]}),
-        }
-        for s in record["states"]
+        "banner_controls": [f"{c['type']}: {c['label']}" for c in banner.get("controls", [])],
+        "states": {
+            s["state"]: {
+                "cookies": sorted(c["name"] for c in s["cookies"]),
+                "hosts": sorted({r["host"] for r in s["requests"]}),
+            }
+            for s in record["states"]
+        },
     }
 
 
@@ -230,14 +364,16 @@ def save_expected(record: dict) -> Path:
     """Write data/synthetic/expected/<site>.json from a capture record."""
     path = EXPECTED_DIR / f"{record['site']}.json"
     EXPECTED_DIR.mkdir(parents=True, exist_ok=True)
-    data = {"site": record["site"], "states": facts_of(record)}
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    data = {"site": record["site"], **facts_of(record)}
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
     return path
 
 
 def summarize(path: Path) -> None:
     rec = json.loads(path.read_text(encoding="utf-8"))
     print(f"\n{rec['site']}  ·  {'VALID' if rec['valid'] else 'INVALID'}  ·  {path.relative_to(REPO)}")
+    print(f"  {'banner':<14} controls: {facts_of(rec)['banner_controls']}")
+    print(f"  {'notice':<14} {len(rec['notice']['blocks'])} blocks from <{rec['notice']['root']}>")
     for s in rec["states"]:
         hosts = sorted({r["host"] for r in s["requests"]})
         print(f"  {s['state']:<14} cookies: {[c['name'] for c in s['cookies']]}")
