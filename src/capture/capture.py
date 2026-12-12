@@ -2,6 +2,7 @@
 
 Usage, from the repository root:
     python -m src.capture.capture dev-01
+    python -m src.capture.capture dev-01 --save-expected   # also refresh the test baseline
 
 For each state the harness starts a fresh, empty browser, so the states never
 share cookies:
@@ -40,6 +41,7 @@ HARNESS_VERSION = "0.1.0"
 REPO = Path(__file__).resolve().parents[2]
 SYNTHETIC = REPO / "data" / "synthetic"
 OUT_DIR = REPO / "runs" / "captures"
+EXPECTED_DIR = SYNTHETIC / "expected"  # baselines for tests/test_capture.py
 
 SETTLE_SECONDS = 1.5  # how long to let scripts run after each step
 STATES = ["before_choice", "after_reject", "after_accept"]
@@ -157,7 +159,10 @@ def capture_state(pw, state, site_server, proxy, stubs, clickpath):
     }, browser_version
 
 
-def run(site_id: str) -> Path:
+def capture_site(site_id: str) -> dict:
+    """Capture all states of one site and return the record, without writing it.
+    Kept separate from run() so the regression test can capture without
+    leaving files in runs/captures/."""
     site_dir = SYNTHETIC / "sites" / site_id
     clickpath_file = SYNTHETIC / "clickpaths" / f"{site_id}.json"
     stubs_file = SYNTHETIC / "stubs" / "stubs.json"
@@ -194,12 +199,40 @@ def run(site_id: str) -> Path:
         "refused_attempts": proxy_attempts,
         "states": states,
     }
+    return record
 
+
+def run(site_id: str) -> Path:
+    """Capture one site and write the record to runs/captures/<site>/."""
+    record = capture_site(site_id)
     OUT_DIR.joinpath(site_id).mkdir(parents=True, exist_ok=True)
     stamp = record["captured_at"].replace(":", "").replace("+0000", "Z")
     out = OUT_DIR / site_id / f"{stamp}.json"
     out.write_text(json.dumps(record, indent=2), encoding="utf-8")
     return out
+
+
+def facts_of(record: dict) -> dict:
+    """Per state, the sorted cookie names and sorted third-party hosts.
+    Used both to save expected files and by the regression test, so the two
+    always derive the facts the same way. Hosts come from "requests", which
+    for after_reject and after_accept holds only requests after the click."""
+    return {
+        s["state"]: {
+            "cookies": sorted(c["name"] for c in s["cookies"]),
+            "hosts": sorted({r["host"] for r in s["requests"]}),
+        }
+        for s in record["states"]
+    }
+
+
+def save_expected(record: dict) -> Path:
+    """Write data/synthetic/expected/<site>.json from a capture record."""
+    path = EXPECTED_DIR / f"{record['site']}.json"
+    EXPECTED_DIR.mkdir(parents=True, exist_ok=True)
+    data = {"site": record["site"], "states": facts_of(record)}
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return path
 
 
 def summarize(path: Path) -> None:
@@ -218,11 +251,22 @@ def summarize(path: Path) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Capture synthetic sites.")
     parser.add_argument("sites", nargs="+", help="site ids, e.g. dev-01 dev-02")
+    parser.add_argument(
+        "--save-expected",
+        action="store_true",
+        help="also write data/synthetic/expected/<site>.json for the regression test",
+    )
     args = parser.parse_args()
     exit_code = 0
     for site in args.sites:
         out = run(site)
         summarize(out)
-        if not json.loads(out.read_text(encoding="utf-8"))["valid"]:
+        record = json.loads(out.read_text(encoding="utf-8"))
+        if not record["valid"]:
             exit_code = 1
+            if args.save_expected:
+                # An incomplete capture must never become the baseline.
+                print(f"  NOT saving expected file for {site}: capture is invalid")
+        elif args.save_expected:
+            print(f"  expected file: {save_expected(record).relative_to(REPO)}")
     sys.exit(exit_code)

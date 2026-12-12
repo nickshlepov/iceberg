@@ -12,6 +12,7 @@ never stored in this repository.
 | `stubs/` | Offline stand-ins for third-party scripts and pages. `stubs.json` says which address each one answers |
 | `clickpaths/` | Which buttons the capture harness presses to accept or reject, per site |
 | `specs/` | Spec files for the site generator (not yet in use) |
+| `expected/` | Observed cookie names and third-party hosts per state, one file per dev site, checked by `tests/test_capture.py`. Expected files for held-out test sites live with those private test sites, never here |
 
 ## Rules
 

@@ -1,0 +1,37 @@
+{
+  "site": "dev-01",
+  "states": {
+    "before_choice": {
+      "cookies": [
+        "PHPSESSID",
+        "_ga",
+        "_ga_TEST-ICEBERG"
+      ],
+      "hosts": [
+        "www.google-analytics.com",
+        "www.googletagmanager.com"
+      ]
+    },
+    "after_reject": {
+      "cookies": [
+        "PHPSESSID",
+        "bf_consent"
+      ],
+      "hosts": []
+    },
+    "after_accept": {
+      "cookies": [
+        "PHPSESSID",
+        "_fbp",
+        "_ga",
+        "_ga_TEST-ICEBERG",
+        "bf_consent"
+      ],
+      "hosts": [
+        "connect.facebook.net",
+        "www.google-analytics.com",
+        "www.googletagmanager.com"
+      ]
+    }
+  }
+}

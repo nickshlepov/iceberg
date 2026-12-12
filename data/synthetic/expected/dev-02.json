@@ -1,0 +1,32 @@
+{
+  "site": "dev-02",
+  "states": {
+    "before_choice": {
+      "cookies": [
+        "csrftoken"
+      ],
+      "hosts": []
+    },
+    "after_reject": {
+      "cookies": [
+        "_fbp",
+        "csrftoken",
+        "qpl_cookie_choice"
+      ],
+      "hosts": [
+        "connect.facebook.net"
+      ]
+    },
+    "after_accept": {
+      "cookies": [
+        "_fbp",
+        "csrftoken",
+        "qpl_cookie_choice"
+      ],
+      "hosts": [
+        "connect.facebook.net",
+        "www.openstreetmap.org"
+      ]
+    }
+  }
+}
