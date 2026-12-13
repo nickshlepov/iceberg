@@ -73,6 +73,8 @@ Every arm receives the same evidence for each site and returns the same structur
 
 *Prevention, when pinning:* record each model's announced retirement date in this plan, choose versions with no announced retirement before June 2027, and keep enough budget in reserve for one full re-run of the test set.
 
+**Pinned so far** *(13 December 2026)*: Claude Sonnet 5.5, API ID `claude-sonnet-5-5` (a pinned snapshot), effort set explicitly to `high`, its default; retirement not sooner than 28 September 2027. List price $2 per million input tokens and $10 per million output tokens; the Batch API is 50% off. Sources: Anthropic models overview and pricing pages (platform.claude.com/docs/en/models/overview and /about-claude/pricing), accessed 13 December 2026; dated copies kept privately. The OpenAI model is pinned when Arm B is built.
+
 *If a pinned model is retired or changed:*
 
 1. **Stop and log.** Record in the research log what changed, when, and which arms it affects.
@@ -155,7 +157,7 @@ The definition is deliberately narrow, so that it is decidable and hard for a re
 
 **Arguable cases are not findings** *(confirmed 11 December)*. Every rule in this rubric is written to leave no grey area. A case that a reasonable person could argue either way is logged as "borderline" with its rule, counted in the report, and never scored as an issue. Where a description could reasonably identify the company or purpose, the benefit of the doubt goes to the site. This trades recall for precision; missed cases are reported as a limitation.
 
-**Cookies and the issue types** *(12 December)*. After Reject, only necessary cookies are allowed, whoever sets them. R3 concerns outside companies only: which ones receive data, and whether the notice names them. The site's own cookies are judged under R4 and R5: if not necessary, setting one before a choice is R4 and keeping one after Reject is R5. A cookie that only stores the visitor's banner choice is necessary. A cookie with no reference description is not evidence by itself; if the other facts leave it unclear, it is arguable and not a finding.
+**Cookies and the issue types** *(12 December)*. After Reject, only necessary cookies are allowed, whoever sets them. R3 concerns outside companies only: which ones receive data, and whether the notice names them. The site's own cookies are judged under R4 and R5: if not necessary, setting one before a choice is R4 and keeping one after Reject is R5. Necessary cookies are those the site needs to work or the visitor asked for: sessions, security (for example form protection), load balancing, and storing the banner choice. Analytics, advertising and social-media cookies are not necessary (added 13 December). A cookie with no reference description is not evidence by itself; if the other facts leave it unclear, it is arguable and not a finding.
 
 **Working rule for safeguards** *(11 December)*. A new safeguard is added only if, without it, the main result would be wrong, not merely arguable. Everything else is recorded as a limitation. This is a research project, not a legal case.
 
@@ -172,6 +174,8 @@ R4, R5 and R6 are mostly checkable from captures and page structure, which makes
 **Synthetic sites: sizes and building** *(confirmed 11 December)*. Development set: about 10 sites (dev-01 and dev-02 hand-built; the rest from the generator; 5 used for the cost pilot). Held-out test set: 30 sites. No power simulation: if the result is inconclusive, that is reported. Sites are built by a **site generator** from short spec files (layout, banner type, notice sentences, trackers and their timing); the generator writes the answer key from the spec. dev-01 and dev-02 are its first test cases: it must reproduce their captures exactly. Development answer keys are kept in a private document and never published before the freeze.
 
 **Test material** *(confirmed 11 December)*. The 30 test specs, notice text, banner wording and answer keys are written from a short brief by a model from a company that runs none of the arms (Gemini, or another third company), in a fresh session with training on chats turned off. The brief gives the rubric, the generator's catalogue of blocks and distribution rules only (every rule covered, some overlaps, 1–2 false signals per site, a few sites with no issues), and no example sentences or dev material. Test sites also use 2–3 tracker vendors that never appear in dev. A reviewer model in a fresh session checks each key against the rubric and flags problems; only the builder rewrites; at most 3 rounds, after which the researcher fixes or drops the site. Cookie and request behaviour is checked by machine against each spec. The researcher approves the final set; the second labeller checks 6 test sites blind. The brief is written after the generator exists.
+
+**Separation of roles** *(decided 13 December)*. The builder gets only the brief, the rubric, the spec format as a schema, and the reference list, never the repository. The researcher runs the generator, capture and bundle on test material himself, in a private folder outside the repository. Until the freeze, no Claude session sees any test spec, key or draft: neither the research partner nor the coding assistant, since both help write the arms' prompts. The catalogue, stubs and reference list are built with 10–12 vendors before the brief, so no vendor added later reveals which ones the test set uses. At the freeze, a SHA-256 fingerprint of the private folder goes in the research log. A step-by-step procedure is written before the brief.
 
 **Build and harness rules** *(11 December, simplified the same afternoon)*. Synthetic sites are minimal: each produces exactly what its answer key lists; realism matters on the real municipal sites. Every tracking ID in a synthetic site is deliberately invalid (for example `G-TEST-ICEBERG`, `000000000000000`). Pages call real third-party addresses, and the capture harness answers them with local stand-in scripts, so the same site always gives the same evidence. **A synthetic capture is invalid only if a page request had no stand-in**, because the evidence would then be incomplete. Other outside connections the browser attempts on its own are refused by a local proxy and listed in the capture file for the record; they do not affect validity. Any change to a shared stand-in means re-capturing every site. Municipal sites are captured in a separate mode with normal, real traffic: their real behaviour is what is measured. Layout of `data/synthetic/`: `sites/`, `stubs/`, `clickpaths/`, `specs/`, with the rules in its README.
 
@@ -261,7 +265,7 @@ Every arm returns, for each site, a list of findings in exactly this shape. An e
 | --- | --- |
 | `issue_type` | One of R1–R7 |
 | `location` | A fixed structure per issue type (below) |
-| `evidence` | References into the evidence bundle, such as `notice#S12` or `before_choice.json#cookie:_ga` |
+| `evidence` | References into the evidence bundle, such as `notice#S12` or `before_choice#cookie:_ga` |
 | `statement_kind` | observation, inference or judgement |
 | `confidence` | A probability from 0 to 1 (below) |
 | `explanation` | At most two sentences |
@@ -281,7 +285,7 @@ Every arm returns, for each site, a list of findings in exactly this shape. An e
 2. **Invalid output is dropped, logged and counted** as a schema failure for that arm; it is never silently repaired.
 3. **An empty list is valid.**
 
-**Confidence.** *Definition:* the arm's own stated probability that a finding is true, meaning that the scoring script will count it as a true positive. *Method:* the number is stated by the model, not computed from model internals, because internal probabilities are not consistently available across both providers and do not apply to multi-agent answers. Arms are instructed to use a fixed scale: 0.9 or above when directly visible in the evidence; about 0.7 when strongly suggested but interpreted; about 0.5 when plausible but incomplete; 0.3 or below for suspicion only. In arm C, every agent's confidence is logged and the head sets the final value after the watchdog's challenge.
+**Confidence.** *Definition:* the arm's own stated probability that a finding is true, meaning that the scoring script will count it as a true positive. *Method:* the number is stated by the model, not computed from model internals, because internal probabilities are not consistently available across both providers and do not apply to multi-agent answers. Arms must use exactly one of four values: 0.9 when directly visible in the evidence; 0.7 when strongly suggested but interpreted; 0.5 when plausible but incomplete; 0.3 for suspicion only (confirmed 13 December). In arm C, every agent's confidence is logged and the head sets the final value after the watchdog's challenge.
 
 **Confidence never affects F1.** Every valid finding counts in full, whatever its confidence. This blocks two kinds of gaming: choosing a cut-off after seeing results, and hedging to soften the cost of wrong findings. Confidence is judged separately by calibration: the Brier score (0 is perfect; always saying 0.5 scores 0.25) and a plot of stated confidence against actual accuracy by band.
 
@@ -303,7 +307,7 @@ Every item below is written into code and committed, with a timestamp, before th
 
 Two logs, both main deliverables.
 
-**Run log**: one record per run, written automatically by the pipeline to a JSON Lines file.
+**Run log**: one JSON file per run, written automatically by the pipeline to runs/arms/\<site>/ (confirmed 13 December); a combined JSON Lines file can be generated from these for analysis. Each record also holds the model the API reports serving, the request ID, the stop reason, and SHA-256 fingerprints of the prompt and rubric files. A schema failure, a truncated answer or a refusal is logged with the raw output and no findings, and is never retried or sent to another model. An explanation longer than two sentences is logged as a warning, not a failure.
 
 | Field | Example |
 | --- | --- |

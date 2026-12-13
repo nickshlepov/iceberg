@@ -339,3 +339,94 @@ non-technical person.
 **What is next?**
 - Generator, first step: spec format and a spec that reproduces dev-01.
 - Then Arm A on dev-01 and dev-02.
+
+---
+
+## 2026-12-13 — Session 4: first AI findings, generator step 1
+
+**What was I trying to learn?**
+Whether a single agent (Arm A) can find the planted issues on dev-01
+and dev-02 from the evidence bundle alone, at what cost; and whether
+a site can be rebuilt from a short facts-only recipe.
+
+**What did I do?**
+- Read Lance Martin's "Unhobbling agent harnesses" (claude.dev blog,
+  8 Dec 2026; archived) and turned it into harness rules for all arms:
+  goal, reasons and completion criteria instead of ritual steps; no
+  boosters; no forced reasoning, cite evidence locations instead; same
+  model settings and effort for every arm, recorded; real token limits
+  shown; Arm C built as the strongest reasonable agency.
+- Updated CLAUDE.md with the approval workflow: plain-words plan,
+  one approval per task, accept-edits only inside an approved task,
+  paid API calls always approved one by one.
+- Created an Anthropic API key (in `.env`, git-ignored; expires 5 Jun
+  2027, reminder set for 1 Jun).
+- Pinned the model: `claude-sonnet-5-5`, effort high, $2/$10 per
+  million input/output tokens (pricing page accessed 13 Dec 2026).
+- Built Arm A: rubric v0.1, prompt v0.1, a strict findings schema
+  (seven shapes, confidence 0.9/0.7/0.5/0.3), one JSON log per run.
+- Ran Arm A on dev-01 and dev-02. Commit `dd9ed40`.
+- Built the generator's first step: a facts-only JSON spec, a builder,
+  and a check that captures the generated site and compares it.
+
+**What did I see?**
+- First call crashed after the API answered: billed (~$0.04), nothing
+  saved. Cause: an optional field missing in the newer SDK. Fix: save
+  the raw response first, parse second; optional details never crash a
+  run. All three calls count toward Arm A's dev tuning.
+- Arm A, by eye against the private keys: 5 of 6 planted issues found,
+  no false alarms, all four decoys left alone (precision 1.0, recall
+  0.83 on two sites). The miss: R1 retention on dev-01, the only issue
+  that means noticing something absent from the notice. Everything
+  found was visible in the evidence.
+- All eight findings came back as "observation" at 0.9: confidence
+  says nothing yet on easy sites.
+- Cost about $0.035 per site; $0.11 today including the lost call.
+  Thinking is hidden (only a signature is returned) but was 582 of
+  1,049 output tokens on dev-02, more than half the output cost.
+- Small format drift: R6 cited `banner`, not `banner#control:N`.
+  Harmless for scoring; a note for the prompt audit.
+- The generated dev-01 matches the expected facts and the hand-built
+  evidence (same sentence numbers, same requests per state); an
+  altered spec makes the check fail. 48 tests pass. Existing captures
+  stay valid (fingerprints unchanged).
+- Copy-pasting the Engineer's output from the terminal is slow and
+  error-prone.
+
+**What did I decide?**
+- Do not tune the prompt on one miss; wait for about 10 dev sites.
+  If near-perfect on dev, the pilot ceiling check applies.
+- Run summary form, the same every time: header (arm, prompt, rubric,
+  model, effort, sites); per site status, found, hits, misses, false
+  alarms, decoys flagged, tokens, cost, time; pooled totals; notes.
+  To be printed by the scoring script, not filled in by hand. Public
+  version shows counts only.
+- Specs hold facts only, never labels; the schema refuses unknown
+  fields and a test scans generated files for hint words.
+- Test set, separation of roles: Gemini writes the test specs and
+  answer keys from our general brief (counts, subtlety, decoy ratio,
+  unseen vendors), given only the brief, the spec format as a schema
+  (no dev example, as the plan says), rubric and reference list, never
+  the repository. The
+  generator is shared machinery, so dev and test sites are built the
+  same way. I run the generator, capture and bundle on test material
+  myself, in a private folder outside the repo. Before the freeze
+  neither the Research Partner nor the Engineer (both Claude) sees any
+  test material. At the freeze, a SHA-256 of that folder goes in this
+  log.
+- Build the vendor catalogue, stubs and reference list wider than
+  needed (10–12 vendors) before the brief, so adding stubs later does
+  not reveal the test vendors.
+- Hard rule: Claude never asks for, or for access to, anything secret
+  or sensitive; any folder access names the exact narrow folder. The
+  Research Partner has read-only access to `runs/arms/` and
+  `runs/reports/` only. Long Engineer outputs go to `runs/reports/`.
+- Never "don't ask again" for git, inline scripts or anything that
+  could reach the paid API; the offline test suite is fine.
+
+**What is next?**
+- Generator step 2: dev-02 spec. Lift the temporary rule that every
+  first banner screen has both Accept and Reject (dev-02's R6 needs
+  the opposite); add the settings screen, embeds and the map.
+- Scoring script that prints the run summary form.
+- More dev sites, towards about 10.
