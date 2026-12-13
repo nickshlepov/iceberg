@@ -53,6 +53,8 @@ Every arm receives the same evidence for each site and returns the same structur
 
 **Reference baseline: rule-based script (confirmed 11 December).** A plain, deterministic script with no AI covers R4, R5 and R6 only: non-essential cookies in the "before any choice" and "after Reject" captures, and the banner's first screen checked against the R6 word lists. It reads the same evidence bundle and is scored by the same scoring script as the three arms. It is a reference point, not a new hypothesis: H1 and H2 are unchanged, and its scores are reported alongside, for R4–R6 only. It reports nothing for R1, R2, R3 or R7, which need reading and judgement, and that is stated openly. Lesson carried over from WageCAN: every model needs a naive baseline.
 
+**Harness rules for all arms** *(confirmed 13 December)*. The arms differ only in structure, so each is built as well as its design allows; Arm C is the strongest reasonable agency, not a straw man. For every arm: prompts give the goal, the reasons and the completion criteria, not step-by-step rituals; no emphasis "boosters" (IMPORTANT, MUST, be extra careful); no instruction to write out reasoning — findings cite evidence locations instead; the same model settings and effort level, recorded in the run log; the real token limits are shown to the model and are never undersized, with hard limits only as a backstop. In Arm C each specialist receives only the parts of the bundle its rule needs, so no work is duplicated. Prompts are audited once before the freeze.
+
 **Models and budget (confirmed 10 December):**
 
 |  | Main family: Anthropic (Claude) | Second family: OpenAI |
@@ -307,11 +309,11 @@ Two logs, both main deliverables.
 | --- | --- |
 | run\_id, timestamp | `2027-02-14T15:02Z-a7f3` |
 | arm, site\_id, dataset, split | `C`, `syn-012`, `synthetic`, `test` |
-| model and version per agent | pinned model identifiers |
+| model and version per agent | pinned model identifiers and effort level |
 | prompt and rubric versions | `prompts@v0.3`, `rubric@v0.1` |
 | evidence bundle hash | checksum of the captured evidence |
 | findings | structured output, validated against the schema |
-| tokens, cost, seconds | per agent and total |
+| tokens, cost, seconds | per agent and total: input and output tokens; cost from the provider's price list, with the list's date recorded; needed to judge H1's 3× cost limit |
 | errors | any failure, retry or timeout |
 
 **Research log**: a dated Markdown file, written by hand. Each entry answers five questions: *what was I trying to learn, what did I do, what did I see, what did I decide, what is next?* Mistakes and dead ends go in too.
@@ -384,3 +386,8 @@ December sets the plan and rubric. January builds v0a on policy text. The Februa
 - [x] Check OPP-115's licence and download source.
 - [ ] Draft the structured output schema for a finding.
 - [ ] Write answer keys for the first three synthetic sites before building them.
+
+## References
+
+- Wilson, S. et al. (2016). The creation and analysis of a website privacy policy corpus. *Proceedings of ACL 2016*. Source of the OPP-115 corpus.
+- Martin, L. (2026, 8 December). Unhobbling agent harnesses. claude.dev blog, https://claude.dev/blog/unhobbling-agent-harnesses/ (accessed 13 December 2026; archived copy: https://web.archive.org/web/20261213114556/https://claude.dev/blog/unhobbling-agent-harnesses/). Grey literature (practitioner blog, illustrative toy benchmark): reports that fixed teams of specialist agents often cost more without beating a single agent. Cited as motivation for H1, not as evidence.

@@ -7,16 +7,24 @@ v0 covers privacy only. The research plan in `plan/` is the reference for
 every method decision; if code and plan disagree, ask, don't guess.
 
 ## How we work
-- For every change, state in plain words: what changes and why, which files 
-  it touches, whether it can change any result, and how it was verified. 
-  Nick approves on that basis, not on the diff.
-- Nick owns the research. Before changing anything, explain in plain words
-  what the change is for and how it fits; then wait for his approval.
+- Nick owns the research and approves on the plain-words explanation, not
+  on the diff.
+- **Approval workflow.** For each task, first explain the plan in plain
+  words: what changes and why, which files, whether any result can change,
+  how it will be verified. Nick approves the plan once; after that he may
+  switch to accept-edits mode for that task. A task ends with the tests
+  passing and a plain-words summary. Between tasks, manual mode is the default.
 - Never edit, create, delete or run anything Nick has not asked for.
   Reading and explaining code is always fine.
 - Keep it proportionate: this is a research project, not a legal case.
   Add a safeguard only if, without it, a result would be wrong.
 - Small, readable code with comments that say why, not just what.
+- **Arm prompts** (plan: "Harness rules for all arms"). Give the goal, the
+  reasons and the completion criteria, not step-by-step rituals. No emphasis
+  boosters such as IMPORTANT or MUST. Never ask the model to write out its
+  reasoning; findings cite evidence locations instead. Same model settings
+  and effort level for every arm, recorded in the run log. Show the model the
+  real token limits; hard limits only as a backstop.
 
 ## Repository layout
 - `plan/` — exported snapshots of the plan and related documents.
