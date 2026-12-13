@@ -38,9 +38,13 @@ every method decision; if code and plan disagree, ask, don't guess.
 - `src/capture/` — capture harness: `python -m src.capture.capture dev-01`
 - `src/bundle/` — evidence bundle from the latest valid capture:
   `python -m src.bundle.bundle dev-01`
-- `tests/` — `python -m pytest tests/ -v`
-- `runs/` — outputs; `runs/captures/`, `runs/bundles/` and `runs/municipal/`
-  are not committed.
+- `prompts/` — versioned prompts: the shared rubric (`rubric_v0.1.md`) and
+  each arm's system prompt.
+- `src/arms/` — the arms and the shared finding schema:
+  `python -m src.arms.arm_a dev-01` (paid API call; key from `.env`)
+- `tests/` — `python -m pytest tests/ -v` (never calls the API)
+- `runs/` — outputs; `runs/captures/`, `runs/bundles/`, `runs/arms/` and
+  `runs/municipal/` are not committed.
 - `RESEARCH_LOG.md` — dated log, append-only.
 
 ## Rules that must never be broken
