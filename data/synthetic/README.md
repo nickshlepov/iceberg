@@ -11,7 +11,7 @@ never stored in this repository.
 | `sites/` | The fictional websites, one folder each (`dev-01`, `dev-02`, ...) |
 | `stubs/` | Offline stand-ins for third-party scripts and pages. `stubs.json` says which address each one answers |
 | `clickpaths/` | Which buttons the capture harness presses to accept or reject, where the banner and the privacy notice are, per site |
-| `specs/` | Spec files for the site generator (not yet in use) |
+| `specs/` | Spec files for the site generator (`src/generator/`): each site as facts only. Specs for held-out test sites live with those private test sites, never here |
 | `expected/` | Observed banner controls, and cookie names and third-party hosts per state, one file per dev site, checked by `tests/test_capture.py`. Expected files for held-out test sites live with those private test sites, never here |
 
 ## Rules

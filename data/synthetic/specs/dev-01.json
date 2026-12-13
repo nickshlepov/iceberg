@@ -1,0 +1,125 @@
+{
+  "site_id": "dev-01",
+  "site_name": "Town of Brookhaven Falls",
+  "home": {
+    "title": "Welcome to Brookhaven Falls",
+    "sections": [
+      {
+        "blocks": [
+          {"p": [
+            "Brookhaven Falls is a small town of about 9,000 residents on the Mill River.",
+            "Town Hall is open Monday to Friday, 8:30 a.m. to 4:30 p.m."
+          ]}
+        ]
+      },
+      {
+        "heading": "News",
+        "blocks": [
+          {"ul": [
+            "Winter parking restrictions are in effect from December 1 to March 31.",
+            "Registration for spring recreation programs opens February 2.",
+            "The next Council meeting is on the second Tuesday of the month at 7 p.m."
+          ]}
+        ]
+      },
+      {
+        "heading": "Contact us",
+        "blocks": [
+          {"p": ["Town Hall, 12 Mill Street, Brookhaven Falls.", "Phone: 555-0142 · Email: info@brookhavenfalls.example"]}
+        ]
+      }
+    ]
+  },
+  "notice": {
+    "title": "Privacy notice",
+    "sections": [
+      {
+        "blocks": [
+          {"p": ["Last updated: March 3, 2026"]},
+          {"p": ["The Town of Brookhaven Falls collects personal information under the authority of the Municipal Act, 2001, and handles it in accordance with the Municipal Freedom of Information and Protection of Privacy Act (MFIPPA)."]}
+        ]
+      },
+      {
+        "heading": "Information we collect",
+        "blocks": [
+          {"p": [
+            "When you contact us or report a problem, we collect your name, contact details and the information you choose to give us.",
+            "When you visit this website, we collect information about your visit, such as the pages you view, the type of device and browser you use, and an approximate location based on your IP address."
+          ]}
+        ]
+      },
+      {
+        "heading": "How we use your information",
+        "blocks": [
+          {"p": ["We use your information to:"]},
+          {"ul": [
+            "respond to your questions and service requests;",
+            "process payments and registrations;",
+            "understand how this website is used, so we can improve it."
+          ]},
+          {"p": ["We do not use your information for any purpose other than those listed above."]}
+        ]
+      },
+      {
+        "heading": "Cookies",
+        "blocks": [
+          {"p": [
+            "This website uses a session cookie that is needed for the site to work.",
+            "It is deleted when you close your browser.",
+            "We also use analytics cookies to understand how the site is used.",
+            "You can accept or reject analytics cookies using the banner on our website."
+          ]}
+        ]
+      },
+      {
+        "heading": "Sharing your information",
+        "blocks": [
+          {"p": [
+            "We use Google Analytics, a service provided by Google LLC, to measure how this website is used.",
+            "Google receives information about your visit, such as the pages you view and your IP address."
+          ]}
+        ]
+      },
+      {
+        "heading": "Your rights",
+        "blocks": [
+          {"p": [
+            "You have the right to request access to your personal information and to ask us to correct it.",
+            "You may also file a complaint with the Information and Privacy Commissioner of Ontario."
+          ]}
+        ]
+      },
+      {
+        "heading": "Contact",
+        "blocks": [
+          {"p": ["For questions about this notice or to make a request, contact the Clerk's Office, Town of Brookhaven Falls, 12 Mill Street, Brookhaven Falls, or email privacy@brookhavenfalls.example."]}
+        ]
+      }
+    ]
+  },
+  "banner": {
+    "text": "This website uses cookies. Some are needed for the site to work. Others help us understand how the site is used so we can improve it. {link}.",
+    "link_text": "Read our privacy notice",
+    "first_screen": [
+      {"label": "Accept", "element": "button", "action": "accept"},
+      {"label": "Reject", "element": "button", "action": "reject"}
+    ]
+  },
+  "choice_cookie": {"name": "bf_consent", "max_age_days": 365, "accepted": "accepted", "rejected": "rejected"},
+  "first_party_cookies": [
+    {"name": "PHPSESSID"}
+  ],
+  "services": [
+    {
+      "service": "google_analytics",
+      "tracking_id": "G-TEST-ICEBERG",
+      "runs": {"no_choice": true, "after_accept": true, "after_reject": false},
+      "on_reject_click": "stops_and_deletes_cookies"
+    },
+    {
+      "service": "meta_pixel",
+      "tracking_id": "000000000000000",
+      "runs": {"no_choice": false, "after_accept": true, "after_reject": false}
+    }
+  ]
+}

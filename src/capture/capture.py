@@ -265,24 +265,50 @@ def capture_state(pw, state, site_server, proxy, stubs, clickpath):
     }, banner, browser_version
 
 
-def fingerprints(site_id: str) -> dict:
+def site_paths(site_id: str, site_dir: Path | None = None, clickpath_file: Path | None = None):
+    """Where a site and its clickpath are: by default under data/synthetic/,
+    or the folders given (for example a generated site elsewhere)."""
+    return (
+        Path(site_dir) if site_dir else SYNTHETIC / "sites" / site_id,
+        Path(clickpath_file) if clickpath_file else SYNTHETIC / "clickpaths" / f"{site_id}.json",
+    )
+
+
+def fingerprints(site_id: str, site_dir: Path | None = None, clickpath_file: Path | None = None) -> dict:
     """Fingerprints of the files a capture of this site depends on. Stored in
     each capture; the bundle builder compares them with the current files to
-    refuse a capture that is out of date."""
+    refuse a capture that is out of date. Taken of the folders actually used."""
+    site_dir, clickpath_file = site_paths(site_id, site_dir, clickpath_file)
     return {
-        "site": sha256_of(files_in(SYNTHETIC / "sites" / site_id)),
+        "site": _sha256_rel(files_in(site_dir), site_dir),
         "stubs": sha256_of(files_in(SYNTHETIC / "stubs")),
-        "clickpath": sha256_of([SYNTHETIC / "clickpaths" / f"{site_id}.json"]),
+        "clickpath": _sha256_rel([clickpath_file], clickpath_file.parent),
     }
 
 
-def capture_site(site_id: str) -> dict:
+def _sha256_rel(paths: list[Path], base: Path) -> str:
+    """sha256_of for files that may lie outside the repository: the same
+    result as before for files inside it, otherwise names relative to base."""
+    try:
+        return sha256_of(paths)
+    except ValueError:  # outside the repository
+        h = hashlib.sha256()
+        for p in sorted(paths):
+            h.update(str(p.relative_to(base)).replace("\\", "/").encode())
+            h.update(p.read_bytes())
+        return h.hexdigest()
+
+
+def capture_site(site_id: str, site_dir: Path | None = None, clickpath_file: Path | None = None) -> dict:
     """Capture all states of one site and return the record, without writing it.
     Kept separate from run() so the regression test can capture without
     leaving files in runs/captures/. The banner screenshot is kept in memory
-    as bytes under record["banner"]["screenshot_png"]."""
-    site_dir = SYNTHETIC / "sites" / site_id
-    clickpath_file = SYNTHETIC / "clickpaths" / f"{site_id}.json"
+    as bytes under record["banner"]["screenshot_png"].
+
+    site_dir and clickpath_file are optional: left out, the site is taken from
+    data/synthetic/ as always; given, a site elsewhere (such as a generated
+    one) is captured with the same stubs and rules."""
+    site_dir, clickpath_file = site_paths(site_id, site_dir, clickpath_file)
     stubs_file = SYNTHETIC / "stubs" / "stubs.json"
     if not site_dir.is_dir() or not clickpath_file.is_file():
         sys.exit(f"Unknown site '{site_id}': need {site_dir} and {clickpath_file}")
@@ -314,7 +340,7 @@ def capture_site(site_id: str) -> dict:
         "captured_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "harness_version": HARNESS_VERSION,
         "browser": browser_version,
-        "fingerprints": fingerprints(site_id),
+        "fingerprints": fingerprints(site_id, site_dir, clickpath_file),
         "valid": not problems,
         "problems": problems,
         "refused_attempts": proxy_attempts,
