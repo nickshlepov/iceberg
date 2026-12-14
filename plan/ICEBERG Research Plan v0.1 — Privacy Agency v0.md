@@ -195,6 +195,8 @@ Each cookie and domain carries a plain-language description from the fixed refer
 
 **Bundle wording and details** *(12 December)*. Notice sentences are cited by ID (`notice#S12`), not line number. After-click tables say what the browser **held** at the end of the visit ("your browser held a cookie called `_fbp`"), never when a cookie was set, because the capture records presence, not timing. Banner controls of other kinds (for example a checkbox) are recorded with their own type. **Pilot check:** if Arm A scores near the ceiling on the dev sites, test-site difficulty is raised (longer notices, subtler wording, more overlaps and false signals) before the test-set brief is written; the bundle itself is not made vaguer.
 
+**Pilot: noise and effort checks** *(decided 14 December)*. Arm A's three runs per dev site are used to measure the spread of F1 across identical runs. If that spread is near or above the 0.05 margin in H1, the number of runs per test site is raised, decided before the freeze. Arm A also runs at medium and at high effort on the dev sites. Higher effort should score at least as well; if it does not, the sites or the scoring are checked for ambiguity first. The result also settles whether medium effort is enough. Both cost about US$1 each on 10 dev sites.
+
 ## Metrics and thresholds
 
 The site, not the run, is the unit of analysis. Every arm runs three times per site *(confirmed 10 December)*.
@@ -349,7 +351,7 @@ The plan is fixed before any research data is seen, so that it cannot be adjuste
 
 ## Roadmap
 
-&#91;embedded content: ICEBERG v0 roadmap · December 2026 to May 2027\]
+*Chart: A working prototype with a baseline comparison by mid-March (ICEBERG v0 roadmap · December 2026 to May 2027)*
 
 December sets the plan and rubric. January builds v0a on policy text. The February build month adds cookie capture. Early March freezes everything and runs the test set, so the prototype and log are ready by 15 March. The municipal sample and demo preparation fill April.
 

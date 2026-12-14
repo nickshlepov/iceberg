@@ -430,3 +430,74 @@ a site can be rebuilt from a short facts-only recipe.
   the opposite); add the settings screen, embeds and the map.
 - Scoring script that prints the run summary form.
 - More dev sites, towards about 10.
+
+---
+
+## 2026-12-14 — Session 5: Constitution alignment, dev-02 from a spec, scoring
+
+**What was I trying to learn?**
+Whether dev-02 can be rebuilt from a facts-only spec, and whether an
+automatic scorer reproduces the by-eye result for Arm A.
+
+**What did I do?**
+- Aligned the project with the approved "Nick and Claude: Constitution
+  v2.0" (a separate document from the ICEBERG Constitution v0.5): a deny
+  rule in `.claude/settings.json` so Claude Code cannot read or edit
+  `.env`, and six additions to CLAUDE.md (Constitution takes precedence;
+  Nick owns every change; name the publisher of any install; treat
+  unsure steps as hard to undo; never merge; ask first on unclear
+  requests). Commit `0651bfc`.
+- Generator step 2: second banner screen, embeds, OpenStreetMap entry;
+  `data/synthetic/specs/dev-02.json`. The check now also compares cookie
+  lifetimes. Commit `6932dea`.
+- Scoring step 1: `src/scoring/` prints the run summary form from run logs
+  and private answer keys. Commit `551a430`.
+- Wrote the dev answer keys as JSON (dev-01@v1, dev-02@v1), stored
+  privately outside the repository, and ran the scoring myself.
+
+**What did I see?**
+- The `.env` lock was tested on a harmless dummy file, never on `.env`:
+  Claude Code's Read tool, `cat` and PowerShell `Get-Content` were all
+  refused. It does not stop a program that opens the file itself, so the
+  CLAUDE.md rule stays the guard there. Removing a deny rule only takes
+  effect in a new session.
+- The hand-built dev-02 had map coordinates pointing at a real Ontario
+  city. Replaced with open water in Lake Superior in both the site and the
+  spec; old values remain in git history (not rewritten). dev-02
+  re-captured (VALID, matches its expected file). The rebuilt bundle is
+  identical to the old one except capture time and fingerprint: Arm A's
+  13 Dec dev-02 run used bundle `2c501431…`; the current one is
+  `aaaf98a0…`.
+- Generated dev-01 and dev-02 both match their expected files and the
+  hand-built evidence; an altered spec is reported as different.
+  86 tests pass.
+- Scoring reproduces the 13 Dec by-eye result exactly: TP 5, FP 0, FN 1;
+  precision 1.00, recall 0.83, F1 0.91; 0 of 4 decoys flagged; cost
+  $0.0707. The scorer agrees with the manual check.
+- Correction: on 13 Dec I (research partner) said each arm runs once per
+  site. The plan has said three runs per site since 10 Dec.
+
+**What did I decide?**
+- Pilot: use the three runs per dev site to measure run-to-run spread of
+  F1; if it nears the 0.05 margin, raise the runs per test site before
+  the freeze. Also run Arm A at medium and high effort as a sanity check
+  (higher effort should not score lower). Added to the plan.
+- Scoring rules (fixed before the freeze): sentence match = difflib ratio
+  of 0.90 or more on normalised text; a decoy counts as flagged only for
+  the issue types it tempts; a finding on a borderline case is neutral
+  (counted separately); failed runs count their planted issues as misses
+  (F1 without them in the notes); R2 clauses are accepted only if listed
+  as aliases in the key; domains shortened with a small built-in suffix
+  list (revisit before municipal sampling); identical false alarms count
+  once, symmetric with hits; type-only score and false-signal rate shown
+  alongside; cookie names case-sensitive. A site with no run is reported,
+  not counted.
+- No new aliases added to the dev keys after seeing Arm A's output.
+- Git: when the files are not known in advance, show `git status` and wait
+  for my yes; that one yes then covers commit and push.
+
+**What is next?**
+- More dev sites towards about 10, starting with dev-03 (designed in the
+  private keys, not built yet).
+- README.
+- Pilot: three runs per dev site, medium vs high effort.
