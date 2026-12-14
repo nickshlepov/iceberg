@@ -197,6 +197,10 @@ Each cookie and domain carries a plain-language description from the fixed refer
 
 **Pilot: noise and effort checks** *(decided 14 December)*. Arm A's three runs per dev site are used to measure the spread of F1 across identical runs. If that spread is near or above the 0.05 margin in H1, the number of runs per test site is raised, decided before the freeze. Arm A also runs at medium and at high effort on the dev sites. Higher effort should score at least as well; if it does not, the sites or the scoring are checked for ambiguity first. The result also settles whether medium effort is enough. Both cost about US$1 each on 10 dev sites.
 
+**Review of false positives** *(decided 14 December)*. Every test-set false positive is reviewed by the researcher and the second labeller, blind to which arm produced it. Only two corrections are allowed, both applied to all arms and logged: an unplanned issue that clearly meets the rubric is added to the key; a planted issue shown to be wrong is removed. A finding judged arguable after the run stays a false positive in the main result, and the count of such findings is reported per arm. The only neutral category is the borderline cases written into the key before any run. Results are reported both before and after review.
+
+**Application addendums (exploratory)** *(decided 14 December)*. For information only, not part of the hypothesis test. The same findings are re-scored with no new runs and no tuning: *law-firm mode* keeps only findings at confidence 0.9; *self-protection mode* keeps all findings. Thresholds are fixed here, before any test result. A flag means "worth consideration", never a legal finding.
+
 ## Metrics and thresholds
 
 The site, not the run, is the unit of analysis. Every arm runs three times per site *(confirmed 10 December)*.

@@ -501,3 +501,26 @@ automatic scorer reproduces the by-eye result for Arm A.
   private keys, not built yet).
 - README.
 - Pilot: three runs per dev site, medium vs high effort.
+
+### 2026-12-14 (continued) — dev set design and review rules
+
+- Approved the development set design: 10 sites covering every issue type
+  at least 3 times, 2 overlaps, 1 site with no issues, 3 hard sites
+  (dev-04, dev-07, dev-10), shuffled so the number gives no hint of
+  difficulty. Recorded in the private answer-key document.
+- Vendor catalogue fixed at 14 before any test brief: 8 used in dev
+  (Google Analytics, Meta, OpenStreetMap, Hotjar, DoubleClick,
+  YouTube-nocookie, LinkedIn, Intercom chat) and 6 kept for the test set
+  only (TikTok, Microsoft Clarity, Pinterest, X, Vimeo, Amazon Ads).
+  Amazon Ads and an AI chat widget were my additions.
+- Decided the review of false positives: every test-set false positive is
+  reviewed blind to the arm; only two corrections, applied to all arms
+  (add an unplanned issue that clearly meets the rubric; remove a planted
+  issue shown to be wrong). Arguable findings stay false positives in the
+  main result and are counted per arm; only pre-registered borderline
+  cases are neutral. Results reported before and after review. Reason:
+  the research must not look as though it picks favourable results, and a
+  chattier arm (likely Arm C) must not gain from noise.
+- Decided two exploratory application addendums, for information only:
+  law-firm mode (findings at confidence 0.9 only) and self-protection mode
+  (all findings), re-scored from the same runs. Thresholds fixed now.
