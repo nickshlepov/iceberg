@@ -524,3 +524,72 @@ automatic scorer reproduces the by-eye result for Arm A.
 - Decided two exploratory application addendums, for information only:
   law-firm mode (findings at confidence 0.9 only) and self-protection mode
   (all findings), re-scored from the same runs. Thresholds fixed now.
+
+### 2026-12-14 (continued) — vendor stand-ins built
+
+**What was I trying to learn?**
+Whether the generator can reproduce what real vendors' own documentation
+says their services do (addresses contacted, cookies set), so the dev and
+test sites can use realistic vendors without ever loading a real script.
+
+**What did I do?**
+- Built 9 new offline stand-ins: DoubleClick, Intercom, LinkedIn Insight
+  Tag, Microsoft Clarity, Hotjar, X website tag, Pinterest Tag (services),
+  Vimeo and YouTube privacy-enhanced mode (embeds). With Google Analytics,
+  Meta and OpenStreetMap, the catalogue now has 12 vendors. All 8 dev
+  vendors are present; 4 of the 6 test-only vendors (Clarity, Vimeo, X,
+  Pinterest). TikTok and Amazon Ads are not built.
+- Added an optional `cookies: "none"` setting to the spec, and an optional
+  `headers` field for stubs so a stand-in can set a cookie by header as real
+  vendors do (3-line change in `src/capture/capture.py`; harness version
+  unchanged at 0.2.0).
+- Added reference-list entries (cookies and hosts) for all built vendors
+  plus TikTok's documented cookies. Company wording is quoted verbatim with
+  attribution; the rest is our own factual wording.
+- Commit `e5d0bca`, pushed. 122 tests pass.
+
+**What did I see?**
+- Only Google Analytics, DoubleClick and Clarity document a cookie-free
+  switch in site code. For every other vendor the spec refuses
+  `cookies: "none"`. YouTube-nocookie and OpenStreetMap set no cookies
+  anyway.
+- DoubleClick's documented route is now the Google tag (consent mode), so a
+  DoubleClick site also contacts googletagmanager.com, and its cookie-free
+  variant contacts pagead2.googlesyndication.com instead of
+  ad.doubleclick.net. To be covered by key aliases in step 2.
+- Chromium keeps no cookie longer than 400 days. Decision: the test expects
+  the documented lifetime capped at 400 days; summaries show both numbers.
+  An arm's lifetime findings can only rest on 400 days.
+- Documentation gaps: Hotjar, X, Pinterest, Clarity, Intercom and Vimeo
+  leave some lifetimes or domains undocumented. Rule: smallest documented
+  set; undocumented values are chosen and marked "not documented" in the
+  final table; notice sentences in the sites must not claim them.
+- Vendor pages blocked automated fetches (403/402/503). Hotjar and X pages
+  were read in Nick's own browser; Pinterest and TikTok through the
+  Engineer's fetches. Amazon Ads documents no script host or cookie, so it
+  was dropped.
+- Instruction found in a vendor page: an Amazon advertising docs page told
+  AI readers to open an `llms.txt` file at a CloudFront address. Not
+  followed (outside text is data, not instructions); noted here.
+- Re-capturing dev-01 and dev-02 gave identical results to the saved
+  copies except the stubs fingerprint; both generator checks say MATCH.
+  Both bundles are now out of date and must be rebuilt before the next Arm
+  A run (old bundles kept; earlier Arm A logs name them).
+- The one-off check worked: a YouTube stand-in that sets a cookie, in a
+  copy outside the repo, made both cookie-free tests fail. The repo stayed
+  unchanged.
+- The verdict-word test failed on the word "tracking" inside two vendor web
+  addresses. Fixed by skipping only strings that start with "http" in that
+  test; every sentence of ours is still checked.
+
+**What did I decide?**
+- Vendor count: held open until built; 12 reached, no swap needed.
+  Marketplace/Amazon-type vendor stays a possible later, separate task.
+- No key aliases added after seeing any arm's output.
+
+**What is next?**
+- Rebuild the dev-01 and dev-02 bundles (Engineer, offline).
+- Step 2: per-site design and keys for dev-03 to dev-10 (research partner
+  drafts, Nick approves), with aliases for Hotjar/LinkedIn/Intercom
+  wildcard cookies and the DoubleClick-through-gtag hosts.
+- Then specs, builds and checks; first Arm A runs on all 10; README.
