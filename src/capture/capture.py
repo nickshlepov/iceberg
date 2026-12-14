@@ -111,7 +111,10 @@ def open_browser(pw, proxy, stubs):
         entry["answered_by"] = stub["file"]
         log["requests"].append(entry)
         body = (SYNTHETIC / "stubs" / stub["file"]).read_text(encoding="utf-8")
-        return r.fulfill(status=200, body=body, content_type=stub["type"])
+        # Optional response headers, for vendors that set their cookies with a
+        # Set-Cookie header on their own domain rather than from script.
+        extra = {"headers": stub["headers"]} if "headers" in stub else {}
+        return r.fulfill(status=200, body=body, content_type=stub["type"], **extra)
 
     context.route("**/*", route)
     return browser, context, page, log

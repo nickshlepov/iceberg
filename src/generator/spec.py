@@ -146,19 +146,24 @@ class Service(Strict):
     runs: Runs
     # What the Reject click does to it if it is already running on the page.
     on_reject_click: Literal["keeps_running", "stops_and_deletes_cookies"] = "keeps_running"
+    # "none": the service runs with the switch its vendor documents for
+    # sending requests without setting cookies.
+    cookies: Literal["set", "none"] = "set"
 
     @model_validator(mode="after")
     def _known(self):
         if self.service not in CATALOGUE:
             raise ValueError(f"unknown service {self.service!r}; known: {sorted(CATALOGUE)}")
         CATALOGUE[self.service].check_id(self.tracking_id)
+        if self.cookies == "none" and CATALOGUE[self.service].load_js_none is None:
+            raise ValueError(f"{self.service}: the vendor documents no way to run without cookies")
         return self
 
 
 class Embed(Strict):
     id: str = Field(pattern=r"^[a-z][a-z0-9]*$")  # also names the site's load function
     embed: str
-    bbox: str = Field(pattern=r"^-?[0-9.]+,-?[0-9.]+,-?[0-9.]+,-?[0-9.]+$")
+    bbox: Optional[str] = Field(default=None, pattern=r"^-?[0-9.]+,-?[0-9.]+,-?[0-9.]+,-?[0-9.]+$")  # maps only
     title: str
     width: int = Field(gt=0)
     height: int = Field(gt=0)
@@ -169,6 +174,8 @@ class Embed(Strict):
     def _known(self):
         if self.embed not in EMBEDS:
             raise ValueError(f"unknown embed {self.embed!r}; known: {sorted(EMBEDS)}")
+        if EMBEDS[self.embed].needs_bbox != (self.bbox is not None):
+            raise ValueError(f"{self.embed}: bbox is needed for a map and only for a map")
         return self
 
 

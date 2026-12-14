@@ -210,7 +210,7 @@ def _services_js(spec: Spec) -> str:
             f"function load{e.function}() {{",
             f"  if (siteLoaded.{e.function}) return;",
             f"  siteLoaded.{e.function} = true;",
-            _body(e.load_js, s.tracking_id),
+            _body(e.load_js_none if s.cookies == "none" else e.load_js, s.tracking_id),
             "}",
             f"function stop{e.function}() {{",
             _body(e.stop_js, s.tracking_id),

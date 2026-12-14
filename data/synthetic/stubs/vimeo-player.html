@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<!-- Offline stand-in for player.vimeo.com/video/<id>, served by the capture
+     harness. Shows a placeholder and sets the vuid cookie on the player's
+     domain. No real traffic leaves. -->
+<html><body style="margin:0;font-family:sans-serif;background:#1a1a1a;color:#fff">
+<p style="padding:1em">Video</p>
+<script>
+  if (!/(?:^|; )vuid=/.test(document.cookie)) {
+    var v = Math.floor(Math.random() * 1e9) + '.' + Math.floor(Math.random() * 1e9);
+    document.cookie = 'vuid=' + v + '; path=/; max-age=63072000; SameSite=None; Secure';
+  }
+</script>
+</body></html>

@@ -50,7 +50,7 @@ def test_only_invalid_tracking_ids():
 
 def test_unknown_service_is_refused():
     with pytest.raises(ValidationError, match="unknown service"):
-        Spec.model_validate(changed(RAW, lambda r: r["services"][0].update(service="hotjar")))
+        Spec.model_validate(changed(RAW, lambda r: r["services"][0].update(service="no_such_service")))
 
 
 def test_sentences_must_split_back_the_same():

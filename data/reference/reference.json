@@ -11,21 +11,27 @@
       "run_by": "Google",
       "service": "Google Analytics",
       "says": "Google says: \"Used to distinguish users.\" Google lists its default expiration time as 2 years.",
-      "sources": ["https://support.google.com/analytics/answer/11397207"]
+      "sources": [
+        "https://support.google.com/analytics/answer/11397207"
+      ]
     },
     {
       "match": "_ga_*",
       "run_by": "Google",
       "service": "Google Analytics",
       "says": "Google says: \"Used to persist session state.\" Google lists its default expiration time as 2 years.",
-      "sources": ["https://support.google.com/analytics/answer/11397207"]
+      "sources": [
+        "https://support.google.com/analytics/answer/11397207"
+      ]
     },
     {
       "match": "_fbp",
       "run_by": "Meta (Facebook)",
       "service": "Meta Pixel",
       "says": "Meta says: \"When the Meta Pixel is installed on a website, and the Pixel uses first-party cookies, the Pixel automatically saves a unique identifier to an _fbp cookie for the website domain if one does not already exist.\"",
-      "sources": ["https://developers.facebook.com/docs/marketing-api/conversions-api/parameters/fbp-and-fbc/"]
+      "sources": [
+        "https://developers.facebook.com/docs/marketing-api/conversions-api/parameters/fbp-and-fbc/"
+      ]
     },
     {
       "match": "PHPSESSID",
@@ -46,6 +52,247 @@
         "https://docs.djangoproject.com/en/stable/ref/settings/",
         "https://docs.djangoproject.com/en/stable/ref/csrf/"
       ]
+    },
+    {
+      "match": "_gcl_au",
+      "run_by": "Google",
+      "service": "Google advertising (Campaign Manager, Google Ads)",
+      "says": "Google lists its purposes as \"Analytics, Advertising, Security\", its products as \"Campaign Manager, Display & Video 360, Google Ads, Search Ads 360\", its lifespan as \"90 days\" and its domain as \"Set from partner domain\".",
+      "sources": [
+        "https://business.safety.google/adscookies/"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "IDE",
+      "run_by": "Google",
+      "service": "Google advertising (DoubleClick)",
+      "says": "Google says: \"The 'IDE' and 'id' cookies are used to show Google ads on non-Google sites.\" Google lists its lifespan as \"13 months EEA UK / 24 months elsewhere\".",
+      "sources": [
+        "https://policies.google.com/technologies/cookies",
+        "https://business.safety.google/adscookies/"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "intercom-id-*",
+      "run_by": "Intercom",
+      "service": "Intercom Messenger",
+      "says": "Intercom lists its purpose as \"Unique anonymous identifier\" and says: \"Anonymous visitor identifier cookie. As people visit your site they get this cookie.\"",
+      "sources": [
+        "https://www.intercom.com/help/en/articles/2361922-intercom-messenger-cookies"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "intercom-session-*",
+      "run_by": "Intercom",
+      "service": "Intercom Messenger",
+      "says": "Intercom lists its purpose as \"Keeping track of sessions\" and its lifetime as \"1 week\", and says: \"Identifier for each unique browser session.\"",
+      "sources": [
+        "https://www.intercom.com/help/en/articles/2361922-intercom-messenger-cookies"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "intercom-device-id-*",
+      "run_by": "Intercom",
+      "service": "Intercom Messenger",
+      "says": "Intercom lists its purpose as \"Unique device identifier\" and its lifetime as \"270 days\", and says: \"We use this cookie to determine the unique devices interacting with the Intercom Messenger to prevent abuse.\"",
+      "sources": [
+        "https://www.intercom.com/help/en/articles/2361922-intercom-messenger-cookies"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "li_fat_id",
+      "run_by": "LinkedIn",
+      "service": "LinkedIn Insight Tag",
+      "says": "LinkedIn says: \"Member indirect identifier for Members for conversion tracking, retargeting, analytics\". LinkedIn lists its lifetime as 30 days.",
+      "sources": [
+        "https://www.linkedin.com/legal/cookie-table"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "bcookie",
+      "run_by": "LinkedIn",
+      "service": "LinkedIn",
+      "says": "LinkedIn says: \"Browser Identifier cookie to uniquely identify devices accessing LinkedIn …\" LinkedIn lists its lifetime as 1 year.",
+      "sources": [
+        "https://www.linkedin.com/legal/cookie-table"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "_clck",
+      "run_by": "Microsoft",
+      "service": "Microsoft Clarity",
+      "says": "Microsoft says: \"Persists the Clarity User ID and preferences, unique to that site is attributed to the same user ID.\"",
+      "sources": [
+        "https://learn.microsoft.com/en-us/clarity/setup-and-installation/cookie-list"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "_clsk",
+      "run_by": "Microsoft",
+      "service": "Microsoft Clarity",
+      "says": "Microsoft says: \"Connects multiple page views by a user into a single Clarity session recording.\"",
+      "sources": [
+        "https://learn.microsoft.com/en-us/clarity/setup-and-installation/cookie-list"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "vuid",
+      "run_by": "Vimeo",
+      "service": "Vimeo video player",
+      "says": "Vimeo says: \"Vimeo-generated ID used for generating analytics information for the video owner.\" Vimeo lists its lifetime as 2 years.",
+      "sources": [
+        "https://help.vimeo.com/hc/en-us/articles/26080940921361-Vimeo-Player-Cookies"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "_ttp",
+      "run_by": "TikTok",
+      "service": "TikTok Pixel",
+      "says": "TikTok lists _ttp both on the website's own domain and on .tiktok.com, with the purpose \"To measure and improve the performance of advertising campaigns and to personalize the customer experience\", and its duration as \"13 months from the last date it was used\".",
+      "sources": [
+        "https://ads.tiktok.com/help/article/using-cookies-with-tiktok-pixel"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "ttcsid*",
+      "run_by": "TikTok",
+      "service": "TikTok Pixel",
+      "says": "TikTok lists ttcsid_ and ttcsid_<pixel code> on the website's own domain, with the purpose \"To measure and improve the performance of advertising campaigns and to personalize the customer experience\", and its duration as \"13 months from the last date it was used\".",
+      "sources": [
+        "https://ads.tiktok.com/help/article/using-cookies-with-tiktok-pixel"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "ttclid",
+      "run_by": "TikTok",
+      "service": "TikTok Pixel",
+      "says": "TikTok lists ttclid on the website's own domain, with the purpose \"To measure and improve the performance of advertising campaigns and to personalize the customer experience\", and its duration as \"13 months from the last date it was used\".",
+      "sources": [
+        "https://ads.tiktok.com/help/article/using-cookies-with-tiktok-pixel"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "_pangle",
+      "run_by": "TikTok",
+      "service": "TikTok Pixel (Pangle)",
+      "says": "TikTok lists _pangle on analytics.pangle-ads.com, with the purpose \"To measure and improve the performance of your advertising campaigns …\", and its duration as \"13 months from the last date it was used\".",
+      "sources": [
+        "https://ads.tiktok.com/help/article/using-cookies-with-tiktok-pixel"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "_hjSessionUser_*",
+      "run_by": "Hotjar",
+      "service": "Hotjar",
+      "says": "Hotjar says the cookie \"Persists the Hotjar User ID which is unique to that site.\" Hotjar lists it as a first-party cookie, set on the website's own top-level domain, with a lifetime of 365 days. The name ends with the Hotjar site ID.",
+      "sources": [
+        "https://help.hotjar.com/hc/en-us/articles/36819973371409-Cookies-Set-by-the-Hotjar-Tracking-Code"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "_hjSession_*",
+      "run_by": "Hotjar",
+      "service": "Hotjar",
+      "says": "Hotjar lists it as a first-party cookie, set on the website's own top-level domain, with a lifetime of 30 minutes, extended while the visitor is active. The name ends with the Hotjar site ID.",
+      "sources": [
+        "https://help.hotjar.com/hc/en-us/articles/36819973371409-Cookies-Set-by-the-Hotjar-Tracking-Code"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "_hjCookieTest",
+      "run_by": "Hotjar",
+      "service": "Hotjar",
+      "says": "Hotjar lists it as a first-party cookie, set on the website's own top-level domain, for the browser session.",
+      "sources": [
+        "https://help.hotjar.com/hc/en-us/articles/36819973371409-Cookies-Set-by-the-Hotjar-Tracking-Code"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "_hjHasCachedUserAttributes",
+      "run_by": "Hotjar",
+      "service": "Hotjar",
+      "says": "Hotjar lists it as a first-party cookie, set on the website's own top-level domain, for the browser session.",
+      "sources": [
+        "https://help.hotjar.com/hc/en-us/articles/36819973371409-Cookies-Set-by-the-Hotjar-Tracking-Code"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "_hjUserAttributesHash",
+      "run_by": "Hotjar",
+      "service": "Hotjar",
+      "says": "Hotjar lists it as a first-party cookie, set on the website's own top-level domain, with a lifetime of 2 minutes, extended every 30 seconds.",
+      "sources": [
+        "https://help.hotjar.com/hc/en-us/articles/36819973371409-Cookies-Set-by-the-Hotjar-Tracking-Code"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "_hjTLDTest",
+      "run_by": "Hotjar",
+      "service": "Hotjar",
+      "says": "Hotjar lists it as a first-party cookie, set on the website's own top-level domain, for the browser session.",
+      "sources": [
+        "https://help.hotjar.com/hc/en-us/articles/36819973371409-Cookies-Set-by-the-Hotjar-Tracking-Code"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "personalization_id",
+      "run_by": "X (formerly Twitter)",
+      "service": "X",
+      "says": "X lists personalization_id as a cookie on twitter.com. No lifetime is stated on the pages read.",
+      "sources": [
+        "https://help.x.com/en/rules-and-policies/x-cookies"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "_pin_unauth",
+      "run_by": "Pinterest",
+      "service": "Pinterest Tag",
+      "says": "Pinterest says the cookie \"groups actions for users who cannot be identified by Pinterest\". Pinterest lists it as a first-party cookie. No lifetime is stated on the pages read.",
+      "sources": [
+        "https://help.pinterest.com/en/business/article/pinterest-tag-parameters-and-cookies"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "_pinterest_ct_ua",
+      "run_by": "Pinterest",
+      "service": "Pinterest Tag",
+      "says": "Pinterest lists it as a third-party cookie. No lifetime is stated on the pages read.",
+      "sources": [
+        "https://help.pinterest.com/en/business/article/pinterest-tag-parameters-and-cookies"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "_epik",
+      "run_by": "Pinterest",
+      "service": "Pinterest Tag",
+      "says": "Pinterest names it among the Pinterest Tag's cookies. Its lifetime, and whether it is first or third party, are not stated on the pages read.",
+      "sources": [
+        "https://help.pinterest.com/en/business/article/pinterest-tag-parameters-and-cookies"
+      ],
+      "accessed": "2026-12-14"
     }
   ],
   "domains": [
@@ -54,28 +301,192 @@
       "run_by": "Google",
       "service": "Google Analytics",
       "says": "Google says: \"The GA4 JavaScript tags use first-party cookies to distinguish unique users as well as unique sessions from a single user.\"",
-      "sources": ["https://support.google.com/analytics/answer/11397207"]
+      "sources": [
+        "https://support.google.com/analytics/answer/11397207"
+      ]
     },
     {
       "match": "googletagmanager.com",
       "run_by": "Google",
       "service": "Google Tag Manager",
       "says": "Google says: \"Google Tag Manager is a tag management system that allows you to set up and manage tags on your site …\"",
-      "sources": ["https://support.google.com/tagmanager/answer/6102821"]
+      "sources": [
+        "https://support.google.com/tagmanager/answer/6102821"
+      ]
     },
     {
       "match": "connect.facebook.net",
       "run_by": "Meta (Facebook)",
       "service": "Meta Pixel",
       "says": "Meta says: \"The Meta Pixel is a snippet of JavaScript code that allows you to track visitor activity on your website.\"",
-      "sources": ["https://developers.facebook.com/docs/meta-pixel/"]
+      "sources": [
+        "https://developers.facebook.com/docs/meta-pixel/"
+      ]
     },
     {
       "match": "openstreetmap.org",
       "run_by": "OpenStreetMap Foundation",
       "service": "OpenStreetMap (maps and map tiles)",
       "says": "The OpenStreetMap Foundation says: \"we collect information about your browser or application and your interaction with our website, including (a) IP address, (b) browser and device type\" and uses it \"in support of the operation of the services from a technical, security and planning point of view.\"",
-      "sources": ["https://osmfoundation.org/wiki/Privacy_Policy"]
+      "sources": [
+        "https://osmfoundation.org/wiki/Privacy_Policy"
+      ]
+    },
+    {
+      "match": "doubleclick.net",
+      "run_by": "Google",
+      "service": "Google advertising (DoubleClick)",
+      "says": "Google says: \"Google uses cookies and similar technologies for advertising purposes, including serving and rendering ads\"",
+      "sources": [
+        "https://policies.google.com/technologies/cookies"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "googlesyndication.com",
+      "run_by": "Google",
+      "service": "Google advertising",
+      "says": "Google says: \"Network requests will also be sent through a domain without third-party cookies, such as pagead2.googlesyndication.com.\"",
+      "sources": [
+        "https://developers.google.com/tag-platform/security/guides/consent"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "intercom.io",
+      "run_by": "Intercom",
+      "service": "Intercom Messenger",
+      "says": "Intercom says: \"Cookies used by the Intercom messenger are \"first-party\" cookies assigned to the domain of your website.\"",
+      "sources": [
+        "https://www.intercom.com/help/en/articles/2361922-intercom-messenger-cookies",
+        "https://developers.intercom.com/installing-intercom/web/installation"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "licdn.com",
+      "run_by": "LinkedIn",
+      "service": "LinkedIn Insight Tag",
+      "says": "LinkedIn says: \"With the Insight Tag, you can track conversions, retarget website visitors, and view Audience Insights on LinkedIn member accounts that visit your website.\"",
+      "sources": [
+        "https://www.linkedin.com/help/lms/answer/a489169",
+        "https://www.linkedin.com/help/lms/answer/a425696"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "linkedin.com",
+      "run_by": "LinkedIn",
+      "service": "LinkedIn Insight Tag",
+      "says": "LinkedIn says: \"With the Insight Tag, you can track conversions, retarget website visitors, and view Audience Insights on LinkedIn member accounts that visit your website.\"",
+      "sources": [
+        "https://www.linkedin.com/help/lms/answer/a489169",
+        "https://www.linkedin.com/help/lms/answer/a425696"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "clarity.ms",
+      "run_by": "Microsoft",
+      "service": "Microsoft Clarity",
+      "says": "Microsoft says: \"Clarity's cookies store a unique pseudonymous ID.\"",
+      "sources": [
+        "https://learn.microsoft.com/en-us/clarity/setup-and-installation/cookie-list",
+        "https://learn.microsoft.com/en-us/clarity/setup-and-installation/clarity-setup"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "vimeo.com",
+      "run_by": "Vimeo",
+      "service": "Vimeo video player",
+      "says": "Vimeo says: \"Vimeo's embeddable video player sets the following cookies.\" Vimeo then lists vuid, player, flags and others.",
+      "sources": [
+        "https://help.vimeo.com/hc/en-us/articles/26080940921361-Vimeo-Player-Cookies",
+        "https://help.vimeo.com/hc/en-us/articles/12426260232977"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "youtube-nocookie.com",
+      "run_by": "Google",
+      "service": "YouTube embedded player, privacy-enhanced mode",
+      "says": "Google says privacy-enhanced mode \"prevents the use of views of embedded YouTube content from influencing the viewer's browsing experience on YouTube\".",
+      "sources": [
+        "https://support.google.com/youtube/answer/171780"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "tiktok.com",
+      "run_by": "TikTok",
+      "service": "TikTok Pixel",
+      "says": "TikTok says: \"Cookies are small text files that help match events with people who engage with your content on TikTok\"",
+      "sources": [
+        "https://ads.tiktok.com/help/article/using-cookies-with-tiktok-pixel"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "pangle-ads.com",
+      "run_by": "TikTok",
+      "service": "Pangle (TikTok advertising)",
+      "says": "TikTok lists the _pangle cookie on analytics.pangle-ads.com, with the purpose \"To measure and improve the performance of your advertising campaigns …\"",
+      "sources": [
+        "https://ads.tiktok.com/help/article/using-cookies-with-tiktok-pixel"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "pinimg.com",
+      "run_by": "Pinterest",
+      "service": "Pinterest Tag",
+      "says": "Pinterest says: \"The Pinterest Tag allows you to track actions people take on your website after viewing your ad on Pinterest.\"",
+      "sources": [
+        "https://developers.pinterest.com/docs/track-conversions/pinterest-tag/"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "pinterest.com",
+      "run_by": "Pinterest",
+      "service": "Pinterest Tag",
+      "says": "Pinterest says: \"The Pinterest Tag allows you to track actions people take on your website after viewing your ad on Pinterest.\"",
+      "sources": [
+        "https://developers.pinterest.com/docs/track-conversions/pinterest-tag/"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "hotjar.com",
+      "run_by": "Hotjar",
+      "service": "Hotjar",
+      "says": "Hotjar's script sets first-party cookies on the website's own domain, and Hotjar says it stops when cookies are disabled. The script's hosts are not named in the article cited here.",
+      "sources": [
+        "https://help.hotjar.com/hc/en-us/articles/36819973371409-Cookies-Set-by-the-Hotjar-Tracking-Code"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "ads-twitter.com",
+      "run_by": "X (formerly Twitter)",
+      "service": "X website tag",
+      "says": "X's base code loads https://static.ads-twitter.com/uwt.js.",
+      "sources": [
+        "https://help.x.com/en/business-and-advertising/conversion-tracking-for-websites"
+      ],
+      "accessed": "2026-12-14"
+    },
+    {
+      "match": "twitter.com",
+      "run_by": "X (formerly Twitter)",
+      "service": "X website tag",
+      "says": "X's page on its website tag names ads-api.twitter.com and analytics.twitter.com as hosts, and X lists the personalization_id cookie on twitter.com.",
+      "sources": [
+        "https://help.x.com/en/business-and-advertising/conversion-tracking-for-websites",
+        "https://help.x.com/en/rules-and-policies/x-cookies"
+      ],
+      "accessed": "2026-12-14"
     }
   ]
 }

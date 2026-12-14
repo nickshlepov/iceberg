@@ -14,5 +14,69 @@
   "www.google-analytics.com": {
     "file": "empty.txt",
     "type": "text/plain"
+  },
+  "ad.doubleclick.net": {
+    "file": "empty.txt",
+    "type": "text/plain",
+    "headers": {"Set-Cookie": "IDE=AHWqTUk0000; Domain=.doubleclick.net; Path=/; Max-Age=63072000; SameSite=None; Secure"}
+  },
+  "pagead2.googlesyndication.com": {
+    "file": "empty.txt",
+    "type": "text/plain"
+  },
+  "widget.intercom.io": {
+    "file": "intercom-widget.js",
+    "type": "application/javascript"
+  },
+  "api-iam.intercom.io": {
+    "file": "empty.txt",
+    "type": "text/plain"
+  },
+  "snap.licdn.com": {
+    "file": "insight.js",
+    "type": "application/javascript"
+  },
+  "px.ads.linkedin.com": {
+    "file": "empty.txt",
+    "type": "text/plain",
+    "headers": {"Set-Cookie": "bcookie=v=2&0000; Domain=.linkedin.com; Path=/; Max-Age=31536000; SameSite=None; Secure"}
+  },
+  "www.clarity.ms": {
+    "file": "clarity.js",
+    "type": "application/javascript"
+  },
+  "player.vimeo.com": {
+    "file": "vimeo-player.html",
+    "type": "text/html"
+  },
+  "www.youtube-nocookie.com": {
+    "file": "youtube-embed.html",
+    "type": "text/html"
+  },
+  "static.hotjar.com": {
+    "file": "hotjar-loader.js",
+    "type": "application/javascript"
+  },
+  "script.hotjar.com": {
+    "file": "hotjar-modules.js",
+    "type": "application/javascript"
+  },
+  "static.ads-twitter.com": {
+    "file": "x-uwt.js",
+    "type": "application/javascript"
+  },
+  "analytics.twitter.com": {
+    "file": "empty.txt",
+    "type": "text/plain",
+    "headers": {"Set-Cookie": "personalization_id=v1_0000; Domain=.twitter.com; Path=/; Max-Age=31536000; SameSite=None; Secure"}
+  },
+  "s.pinimg.com": {
+    "file": "pinterest-core.js",
+    "type": "application/javascript"
+  },
+  "ct.pinterest.com": {
+    "file": "empty.txt",
+    "type": "text/plain",
+    "headers": {"Set-Cookie": "_pinterest_ct_ua=0000; Domain=.pinterest.com; Path=/; Max-Age=31536000; SameSite=None; Secure"}
   }
 }

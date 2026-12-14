@@ -126,7 +126,10 @@ def test_no_verdict_words_in_reference_or_page_wording():
     (evidence, quoted as found)."""
     reference = json.loads(REFERENCE_FILE.read_text(encoding="utf-8"))
     sources = {
-        "reference.json (outside quotes)": " ".join(_our_wording(s) for s in _strings(reference)),
+        # Web addresses are the vendors' own naming, not our wording.
+        "reference.json (outside quotes)": " ".join(
+            _our_wording(s) for s in _strings(reference) if not s.startswith("http")
+        ),
         "bundle.py state descriptions": " ".join(WINDOWS.values()) + " " + NO_DESCRIPTION,
         "page.py": (BUNDLE_SRC / "page.py").read_text(encoding="utf-8"),
     }
