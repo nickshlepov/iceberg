@@ -63,9 +63,13 @@ they conflict, follow the Constitution and tell Nick.
   each arm's system prompt.
 - `src/arms/` — the arms and the shared finding schema:
   `python -m src.arms.arm_a dev-01` (paid API call; key from `.env`)
+- `src/scoring/` — scores arm runs against answer keys kept outside the
+  repository: `python -m src.scoring.score --keys <folder> --arm A`
+  (Nick runs it on real keys; tests use made-up keys only)
 - `tests/` — `python -m pytest tests/ -v` (never calls the API)
 - `runs/` — outputs; `runs/captures/`, `runs/bundles/`, `runs/arms/`,
-  `runs/generated/`, `runs/reports/` and `runs/municipal/` are not committed.
+  `runs/generated/`, `runs/reports/`, `runs/scores/` and `runs/municipal/`
+  are not committed.
 - `RESEARCH_LOG.md` — dated log, append-only.
 
 ## Rules that must never be broken

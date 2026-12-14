@@ -12,6 +12,7 @@ runs/bundles/
 runs/arms/
 runs/reports/
 runs/generated/
+runs/scores/
 
 # Third-party data (downloaded, not redistributed)
 data/opp115/raw/
