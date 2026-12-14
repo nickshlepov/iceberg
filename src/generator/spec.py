@@ -11,7 +11,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from src.bundle.notice import split_sentences
-from src.generator.catalogue import CATALOGUE
+from src.generator.catalogue import CATALOGUE, EMBEDS
 
 TOKEN = r"^[A-Za-z0-9_-]+$"  # cookie names and stored values: plain tokens only
 
@@ -28,12 +28,17 @@ class BulletList(Strict):
     ul: list[str] = Field(min_length=1, description="The list's items, one sentence each")
 
 
-Block = Paragraph | BulletList
+class EmbedBlock(Strict):
+    embed: str = Field(description="Id of an entry in the spec's embeds: where it sits on the page")
 
 
 class Section(Strict):
     heading: Optional[str] = None  # None: the part before the first heading
-    blocks: list[Block] = Field(min_length=1)
+    blocks: list[Paragraph | BulletList] = Field(min_length=1)
+
+
+class HomeSection(Section):
+    blocks: list[Paragraph | BulletList | EmbedBlock] = Field(min_length=1)
 
 
 class Page(Strict):
@@ -41,28 +46,79 @@ class Page(Strict):
     sections: list[Section] = Field(min_length=1)
 
 
+class HomePage(Page):
+    sections: list[HomeSection] = Field(min_length=1)
+
+
 class Control(Strict):
     label: str
     element: Literal["button", "link", "text"]
-    action: Literal["accept", "reject"]
+    # accept / reject store the choice; open_settings shows the second screen;
+    # save stores accept if any unlocked box is ticked, otherwise reject.
+    action: Literal["accept", "reject", "open_settings", "save"]
     style: Literal["primary", "quiet"] = "primary"
+
+
+class Toggle(Strict):
+    label: str
+    checked: bool = False
+    locked: bool = False
+
+
+class SecondScreen(Strict):
+    heading: str
+    toggles: list[Toggle] = []
+    controls: list[Control] = Field(min_length=1)
 
 
 class Banner(Strict):
     text: str = Field(description="The banner's text; {link} marks where the notice link sits")
     link_text: str
     first_screen: list[Control] = Field(min_length=1)
+    second_screen: Optional[SecondScreen] = None
 
     @model_validator(mode="after")
     def _controls(self):
-        actions = [c.action for c in self.first_screen]
-        if actions.count("accept") != 1 or actions.count("reject") != 1:
-            # A banner without a reject control on its first screen needs a
-            # second screen, which this version does not build yet.
-            raise ValueError("first_screen needs exactly one accept and one reject control")
         if self.text.count("{link}") != 1:
             raise ValueError("banner text needs exactly one {link}")
+        first = [c.action for c in self.first_screen]
+        second = [c.action for c in self.second_screen.controls] if self.second_screen else []
+        if "save" in first:
+            raise ValueError("save belongs on the second screen")
+        if "open_settings" in second:
+            raise ValueError("open_settings belongs on the first screen")
+        if ("open_settings" in first) != (self.second_screen is not None):
+            raise ValueError("a second screen needs an open_settings control on the first screen, and the other way round")
+        if self.accept_route() is None:
+            raise ValueError("the banner offers no way to accept")
+        if self.reject_route() is None:
+            raise ValueError("the banner offers no way to reject")
         return self
+
+    # Routes as (screen, position) pairs, counted from 1; the builder turns
+    # them into the clickpath. The shortest route wins.
+    def _find(self, controls, action):
+        return next((i for i, c in enumerate(controls, 1) if c.action == action), None)
+
+    def _via_settings(self, action):
+        if not self.second_screen:
+            return None
+        n = self._find(self.second_screen.controls, action)
+        return [(1, self._find(self.first_screen, "open_settings")), (2, n)] if n else None
+
+    def accept_route(self):
+        n = self._find(self.first_screen, "accept")
+        return [(1, n)] if n else self._via_settings("accept")
+
+    def reject_route(self):
+        n = self._find(self.first_screen, "reject")
+        if n:
+            return [(1, n)]
+        route = self._via_settings("reject")
+        ticked = self.second_screen and any(t.checked and not t.locked for t in self.second_screen.toggles)
+        if route is None and self.second_screen and not ticked:
+            route = self._via_settings("save")  # saving with nothing ticked rejects
+        return route
 
 
 class ChoiceCookie(Strict):
@@ -78,7 +134,7 @@ class FirstPartyCookie(Strict):
 
 
 class Runs(Strict):
-    """When the service loads on a page, by the choice stored at that moment."""
+    """When it loads on a page, by the choice stored at that moment."""
     no_choice: bool
     after_accept: bool
     after_reject: bool
@@ -99,15 +155,33 @@ class Service(Strict):
         return self
 
 
+class Embed(Strict):
+    id: str = Field(pattern=r"^[a-z][a-z0-9]*$")  # also names the site's load function
+    embed: str
+    bbox: str = Field(pattern=r"^-?[0-9.]+,-?[0-9.]+,-?[0-9.]+,-?[0-9.]+$")
+    title: str
+    width: int = Field(gt=0)
+    height: int = Field(gt=0)
+    runs: Runs
+    on_reject_click: Literal["keeps_running", "removed"] = "keeps_running"
+
+    @model_validator(mode="after")
+    def _known(self):
+        if self.embed not in EMBEDS:
+            raise ValueError(f"unknown embed {self.embed!r}; known: {sorted(EMBEDS)}")
+        return self
+
+
 class Spec(Strict):
     site_id: str = Field(pattern=r"^[a-z0-9-]+$")
     site_name: str
-    home: Page
+    home: HomePage
     notice: Page
     banner: Banner
     choice_cookie: ChoiceCookie
     first_party_cookies: list[FirstPartyCookie] = []
     services: list[Service] = []
+    embeds: list[Embed] = []
 
     @model_validator(mode="after")
     def _sentences_survive(self):
@@ -129,6 +203,16 @@ class Spec(Strict):
         names = [s.service for s in self.services]
         if len(names) != len(set(names)):
             raise ValueError("a service is listed twice")
+        return self
+
+    @model_validator(mode="after")
+    def _embeds_placed(self):
+        """Every embed sits on the home page exactly once, and every placement
+        names a known embed."""
+        placed = [b.embed for s in self.home.sections for b in s.blocks if isinstance(b, EmbedBlock)]
+        ids = [e.id for e in self.embeds]
+        if sorted(placed) != sorted(ids) or len(ids) != len(set(ids)):
+            raise ValueError(f"each embed must be placed once on the home page: embeds {ids}, placed {placed}")
         return self
 
 

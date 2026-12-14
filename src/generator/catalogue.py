@@ -75,3 +75,20 @@ META_PIXEL = CatalogueEntry(
 )
 
 CATALOGUE = {e.key: e for e in (GOOGLE_ANALYTICS, META_PIXEL)}
+
+
+@dataclass(frozen=True)
+class EmbedEntry:
+    key: str
+    src: str  # address of the embedded page; {bbox} is the map area
+
+    def url(self, bbox: str) -> str:
+        return self.src.replace("{bbox}", bbox.replace(",", "%2C"))
+
+
+# Embedded content. No account IDs, so the invalid-ID rule does not apply;
+# use map areas that point at no real place (open water, for example).
+EMBEDS = {e.key: e for e in (
+    EmbedEntry(key="openstreetmap",
+               src="https://www.openstreetmap.org/export/embed.html?bbox={bbox}&layer=mapnik"),
+)}

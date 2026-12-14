@@ -7,8 +7,9 @@
 3. Compare its facts (banner controls; cookie names and third-party hosts per
    state) with the expected file, as the regression test does.
 4. If a hand-built site with the same id exists, also compare the evidence the
-   bundle uses: notice blocks (so the same S-numbers), banner text, and
-   requests (host, path, kind, before or after the click) per state.
+   bundle uses: notice blocks (so the same S-numbers), banner text, cookies
+   with their lifetimes in days, and requests (host, path, kind, before or
+   after the click) per state.
 
 Nothing is written outside the temporary folder.
 """
@@ -32,9 +33,23 @@ def _requests(record: dict) -> dict:
     }
 
 
+def _cookies(record: dict) -> dict:
+    # Lifetimes in whole days: the bundle shows them, and a fraction of a day
+    # only reflects how long the capture took. None = ends with the session.
+    return {
+        s["state"]: sorted((c["name"], None if c["expires_in_days"] is None else round(c["expires_in_days"]))
+                           for c in s["cookies"])
+        for s in record["states"]
+    }
+
+
 def evidence_differences(handbuilt: dict, generated: dict) -> list[str]:
     """Where the generated capture's evidence differs from the hand-built one."""
     lines = []
+    want_c, got_c = _cookies(handbuilt), _cookies(generated)
+    for state in want_c:
+        if want_c[state] != got_c.get(state):
+            lines.append(f"{state} cookies (name, days): hand-built {want_c[state]} vs generated {got_c.get(state)}")
     if handbuilt["notice"]["blocks"] != generated["notice"]["blocks"]:
         a, b = handbuilt["notice"]["blocks"], generated["notice"]["blocks"]
         first = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))

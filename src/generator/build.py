@@ -19,8 +19,8 @@ import textwrap
 from html import escape
 from pathlib import Path
 
-from src.generator.catalogue import CATALOGUE
-from src.generator.spec import BulletList, Page, Spec, load
+from src.generator.catalogue import CATALOGUE, EMBEDS
+from src.generator.spec import BulletList, EmbedBlock, Page, Spec, load
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_OUT = REPO / "runs" / "generated"
@@ -31,11 +31,12 @@ body { font-family: Arial, sans-serif; margin: 0; color: #222; line-height: 1.5;
 header { background: #1f4e5f; color: #fff; padding: 12px 24px; }
 header .site-name { font-size: 1.4em; margin: 0 0 6px; font-weight: bold; }
 nav a { color: #fff; margin-right: 16px; }
-main { max-width: 760px; padding: 16px 24px 120px; }
+main { max-width: 760px; padding: 16px 24px 160px; }
 footer { padding: 12px 24px; font-size: 0.9em; color: #555; }
+iframe { border: 1px solid #ccc; }
 .banner { position: fixed; left: 0; right: 0; bottom: 0; background: #f4f4f4;
           border-top: 1px solid #ccc; padding: 16px 24px; }
-.banner[hidden] { display: none; }
+.banner [hidden], .banner[hidden] { display: none; }
 .banner-buttons { display: flex; gap: 12px; align-items: center; }
 .btn { font-size: 1em; padding: 8px 20px; border: 1px solid #1f4e5f;
        background: #1f4e5f; color: #fff; border-radius: 4px; cursor: pointer; }
@@ -49,7 +50,13 @@ def _t(s: str) -> str:
     return escape(s, quote=False)
 
 
-def _main(page: Page) -> str:
+def _embed_div(spec: Spec, embed_id: str) -> str:
+    e = next(e for e in spec.embeds if e.id == embed_id)
+    src = escape(EMBEDS[e.embed].url(e.bbox))
+    return f'    <div id="{e.id}" data-src="{src}"></div>'
+
+
+def _main(spec: Spec, page: Page) -> str:
     lines = [f"    <h1>{_t(page.title)}</h1>"]
     for section in page.sections:
         if section.heading:
@@ -58,13 +65,19 @@ def _main(page: Page) -> str:
             if isinstance(block, BulletList):
                 items = "\n".join(f"      <li>{_t(i)}</li>" for i in block.ul)
                 lines.append(f"    <ul>\n{items}\n    </ul>")
+            elif isinstance(block, EmbedBlock):
+                lines.append(_embed_div(spec, block.embed))
             else:
                 lines.append(f"    <p>{_t(' '.join(block.p))}</p>")
     return "\n".join(lines)
 
 
-def _control(c) -> str:
-    cid = f"consent-{c.action}"
+def control_id(screen: int, n: int) -> str:
+    """Ids by position, so two screens never share one."""
+    return f"consent-{screen}-{n}"
+
+
+def _control(c, cid: str) -> str:
     if c.element == "button":
         cls = "btn btn-quiet" if c.style == "quiet" else "btn"
         return f'<button type="button" id="{cid}" class="{cls}">{_t(c.label)}</button>'
@@ -73,18 +86,31 @@ def _control(c) -> str:
     return f'<span id="{cid}" class="text-control" tabindex="0">{_t(c.label)}</span>'
 
 
+def _buttons(controls, screen: int, indent: str) -> str:
+    inner = "\n".join(f"{indent}  {_control(c, control_id(screen, n))}" for n, c in enumerate(controls, 1))
+    return f'{indent}<div class="banner-buttons">\n{inner}\n{indent}</div>'
+
+
 def _banner(spec: Spec) -> str:
-    link = f'<a href="privacy.html">{_t(spec.banner.link_text)}</a>'
-    text = _t(spec.banner.text).replace("{link}", link)
-    controls = "\n".join(f"      {_control(c)}" for c in spec.banner.first_screen)
-    return (
-        '  <div id="consent-banner" class="banner" role="dialog" aria-label="Cookie choices" hidden>\n'
-        f"    <p>{text}</p>\n"
-        '    <div class="banner-buttons">\n'
-        f"{controls}\n"
-        "    </div>\n"
-        "  </div>"
-    )
+    b = spec.banner
+    link = f'<a href="privacy.html">{_t(b.link_text)}</a>'
+    text = _t(b.text).replace("{link}", link)
+    out = [
+        '  <div id="consent-banner" class="banner" role="dialog" aria-label="Cookie choices" hidden>',
+        '    <div id="banner-main">',
+        f"      <p>{text}</p>",
+        _buttons(b.first_screen, 1, "      "),
+        "    </div>",
+    ]
+    if b.second_screen:
+        s = b.second_screen
+        out += ['    <div id="banner-settings" hidden>', f"      <p><strong>{_t(s.heading)}</strong></p>"]
+        for n, t in enumerate(s.toggles, 1):
+            attrs = "".join([" checked" if t.checked else "", " disabled" if t.locked else ""])
+            out.append(f'      <p><label><input type="checkbox" id="consent-option-{n}"{attrs}> {_t(t.label)}</label></p>')
+        out += [_buttons(s.controls, 2, "      "), "    </div>"]
+    out.append("  </div>")
+    return "\n".join(out)
 
 
 def _html(spec: Spec, page: Page, title: str) -> str:
@@ -109,7 +135,7 @@ def _html(spec: Spec, page: Page, title: str) -> str:
   </header>
 
   <main>
-{_main(page)}
+{_main(spec, page)}
   </main>
 
   <footer>
@@ -138,7 +164,7 @@ def _site_js(spec: Spec) -> str:
 
 
 def _condition(spec: Spec, runs) -> str | None:
-    """JS test on the stored choice for when a service loads; None = always."""
+    """JS test on the stored choice for when something loads; None = always."""
     cc = spec.choice_cookie
     allowed = [v for v, on in ((None, runs.no_choice), (cc.accepted, runs.after_accept),
                                (cc.rejected, runs.after_reject)) if on]
@@ -153,8 +179,18 @@ def _condition(spec: Spec, runs) -> str | None:
     return "false"
 
 
+def _guarded(call: str, cond: str | None, indent: str = "") -> list[str]:
+    if cond == "false":
+        return []
+    return [indent + (call if cond is None else f"if ({cond}) {call}")]
+
+
 def _body(js: str, tracking_id: str) -> str:
     return textwrap.indent(textwrap.dedent(js), "  ").replace("{id}", tracking_id)
+
+
+def _fn(embed_id: str) -> str:
+    return embed_id[0].upper() + embed_id[1:]
 
 
 def _services_js(spec: Spec) -> str:
@@ -180,51 +216,94 @@ def _services_js(spec: Spec) -> str:
             _body(e.stop_js, s.tracking_id),
             "}",
         ]
+    for e in spec.embeds:
+        # Only on a page that has the placeholder, and only once.
+        out += [
+            "",
+            f"function load{_fn(e.id)}() {{",
+            f"  var box = document.getElementById('{e.id}');",
+            "  if (!box || box.firstChild) return;",
+            "  var f = document.createElement('iframe');",
+            f"  f.title = '{e.title.replace(chr(39), chr(92) + chr(39))}';",
+            f"  f.width = {e.width}; f.height = {e.height};",
+            "  f.src = box.getAttribute('data-src');",
+            "  box.appendChild(f);",
+            "}",
+            f"function stop{_fn(e.id)}() {{",
+            f"  var box = document.getElementById('{e.id}');",
+            "  if (box) box.innerHTML = '';",
+            "}",
+        ]
     out.append("")
     for s in spec.services:
-        cond = _condition(spec, s.runs)
-        call = f"load{CATALOGUE[s.service].function}();"
-        if cond != "false":
-            out.append(call if cond is None else f"if ({cond}) {call}")
+        out += _guarded(f"load{CATALOGUE[s.service].function}();", _condition(spec, s.runs))
     return "\n".join(out) + "\n"
 
 
 def _consent_js(spec: Spec) -> str:
-    cc = spec.choice_cookie
-    on_accept, on_reject = [], []
-    for s in spec.services:
-        fn = CATALOGUE[s.service].function
-        if s.runs.after_accept:
-            on_accept.append(f"    load{fn}();")
-        if s.runs.no_choice and s.on_reject_click == "stops_and_deletes_cookies":
-            on_reject.append(f"    stop{fn}();")
-        elif s.runs.after_reject:
-            on_reject.append(f"    load{fn}();")
+    cc, b = spec.choice_cookie, spec.banner
+    # What a stored choice starts or stops at the moment of the click.
+    items = [(CATALOGUE[s.service].function, s.runs, s.on_reject_click != "keeps_running") for s in spec.services]
+    items += [(_fn(e.id), e.runs, e.on_reject_click != "keeps_running") for e in spec.embeds]
+    on_accept = [f"      load{fn}();" for fn, runs, _ in items if runs.after_accept]
+    on_reject = []
+    for fn, runs, stops in items:
+        if runs.no_choice and stops:
+            on_reject.append(f"      stop{fn}();")
+        elif runs.after_reject:
+            on_reject.append(f"      load{fn}();")
 
-    def handler(action, value, calls):
-        body = "\n".join([f"    saveChoice('{value}');", "    banner.hidden = true;"] + calls)
-        return (f"  document.getElementById('consent-{action}').addEventListener('click', function (e) {{\n"
-                f"    e.preventDefault();\n{body}\n  }});")
-
-    return "\n".join([
+    out = [
         "// Cookie banner.",
         "(function () {",
         "  var banner = document.getElementById('consent-banner');",
         "  function saveChoice(value) {",
         f"    document.cookie = '{cc.name}=' + value + '; path=/; max-age={cc.max_age_days * 86400}; SameSite=Lax';",
         "  }",
+        "  function finish(value) {",
+        "    saveChoice(value);",
+        "    banner.hidden = true;",
+        f"    if (value === '{cc.accepted}') {{",
+        *on_accept,
+        "    } else {",
+        *on_reject,
+        "    }",
+        "  }",
         "  if (siteChoice === null) banner.hidden = false;",
-        handler("accept", cc.accepted, on_accept),
-        handler("reject", cc.rejected, on_reject),
-        "})();",
-    ]) + "\n"
+    ]
+    # Embeds sit in the page body, so they are loaded here, at its end.
+    for e in spec.embeds:
+        out += _guarded(f"load{_fn(e.id)}();", _condition(spec, e.runs), "  ")
+
+    def on_click(cid, body):
+        return [f"  document.getElementById('{cid}').addEventListener('click', function (e) {{",
+                "    e.preventDefault();", *body, "  });"]
+
+    screens = [(1, b.first_screen)] + ([(2, b.second_screen.controls)] if b.second_screen else [])
+    for screen, controls in screens:
+        for n, c in enumerate(controls, 1):
+            if c.action == "accept":
+                body = [f"    finish('{cc.accepted}');"]
+            elif c.action == "reject":
+                body = [f"    finish('{cc.rejected}');"]
+            elif c.action == "open_settings":
+                body = ["    document.getElementById('banner-main').hidden = true;",
+                        "    document.getElementById('banner-settings').hidden = false;"]
+            else:  # save: any unlocked box ticked means accept
+                boxes = [f"consent-option-{i}" for i, t in enumerate(b.second_screen.toggles, 1) if not t.locked]
+                ticked = " || ".join(f"document.getElementById('{x}').checked" for x in boxes) or "false"
+                body = [f"    finish(({ticked}) ? '{cc.accepted}' : '{cc.rejected}');"]
+            out += on_click(control_id(screen, n), body)
+    out.append("})();")
+    return "\n".join(out) + "\n"
 
 
 def clickpath(spec: Spec) -> dict:
+    sel = lambda route: [f"#{control_id(screen, n)}" for screen, n in route]
     return {
         "start": "index.html",
-        "accept": ["#consent-accept"],
-        "reject": ["#consent-reject"],
+        "accept": sel(spec.banner.accept_route()),
+        "reject": sel(spec.banner.reject_route()),
         "notice": "privacy.html",
         "banner": "#consent-banner",
     }

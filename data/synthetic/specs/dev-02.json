@@ -1,0 +1,147 @@
+{
+  "site_id": "dev-02",
+  "site_name": "Quillmoor Public Library",
+  "home": {
+    "title": "Welcome to the library",
+    "sections": [
+      {
+        "blocks": [
+          {"p": [
+            "Borrow books, films and games, use our computers, or join a program.",
+            "Your library card is free for everyone who lives in Quillmoor."
+          ]}
+        ]
+      },
+      {
+        "heading": "Hours",
+        "blocks": [
+          {"p": ["Monday to Thursday 10 a.m. to 8 p.m. · Friday and Saturday 10 a.m. to 5 p.m. · Sunday closed."]}
+        ]
+      },
+      {
+        "heading": "Find us",
+        "blocks": [
+          {"p": ["48 Harbour Road, Quillmoor"]},
+          {"embed": "map"}
+        ]
+      }
+    ]
+  },
+  "notice": {
+    "title": "Privacy notice",
+    "sections": [
+      {
+        "blocks": [
+          {"p": ["Last updated: June 15, 2026"]},
+          {"p": ["The Quillmoor Public Library Board collects personal information under the authority of the Public Libraries Act and protects it under the Municipal Freedom of Information and Protection of Privacy Act (MFIPPA)."]}
+        ]
+      },
+      {
+        "heading": "Information we collect",
+        "blocks": [
+          {"p": [
+            "When you get a library card, we collect your name, address, phone number, email address and date of birth.",
+            "We also keep a record of the items you borrow and the events you register for.",
+            "When you visit this website, we collect the pages you view and your IP address."
+          ]}
+        ]
+      },
+      {
+        "heading": "How we use your information",
+        "blocks": [
+          {"p": ["We use your information to manage loans and for other business purposes."]}
+        ]
+      },
+      {
+        "heading": "Cookies",
+        "blocks": [
+          {"p": [
+            "This website uses a security cookie that protects our forms.",
+            "The Meta Pixel also sets cookies on this website."
+          ]}
+        ]
+      },
+      {
+        "heading": "Sharing your information",
+        "blocks": [
+          {"p": [
+            "We use the Meta Pixel, provided by Meta Platforms, Inc., to measure how people respond to our event announcements on Facebook and Instagram.",
+            "Meta receives information about your visit, such as the pages you view and your IP address."
+          ]},
+          {"p": [
+            "The map on our home page is provided by OpenStreetMap.",
+            "When the map loads, OpenStreetMap receives your IP address."
+          ]}
+        ]
+      },
+      {
+        "heading": "How long we keep your information",
+        "blocks": [
+          {"p": [
+            "We keep your account information while your card is active and for two years after it expires.",
+            "We delete the record of an item you borrowed once it is returned and any fees are paid."
+          ]}
+        ]
+      },
+      {
+        "heading": "Your rights",
+        "blocks": [
+          {"p": [
+            "You can ask to see the personal information we hold about you and ask us to correct it.",
+            "If you are not satisfied with our response, you can complain to the Information and Privacy Commissioner of Ontario."
+          ]}
+        ]
+      },
+      {
+        "heading": "Contact",
+        "blocks": [
+          {"p": [
+            "Questions about this notice?",
+            "Contact the Library's Privacy Officer at 48 Harbour Road, Quillmoor, or privacy@quillmoorlibrary.example."
+          ]}
+        ]
+      }
+    ]
+  },
+  "banner": {
+    "text": "We use cookies on this website. {link}",
+    "link_text": "Privacy notice",
+    "first_screen": [
+      {"label": "Accept all", "element": "button", "action": "accept"},
+      {"label": "Settings", "element": "button", "action": "open_settings", "style": "quiet"}
+    ],
+    "second_screen": {
+      "heading": "Cookie settings",
+      "toggles": [
+        {"label": "Necessary (always on)", "checked": true, "locked": true},
+        {"label": "Marketing"}
+      ],
+      "controls": [
+        {"label": "Save choices", "element": "button", "action": "save"},
+        {"label": "Reject all", "element": "button", "action": "reject"}
+      ]
+    }
+  },
+  "choice_cookie": {"name": "qpl_cookie_choice", "max_age_days": 180, "accepted": "all", "rejected": "necessary"},
+  "first_party_cookies": [
+    {"name": "csrftoken", "max_age_days": 364}
+  ],
+  "services": [
+    {
+      "service": "meta_pixel",
+      "tracking_id": "000000000000000",
+      "runs": {"no_choice": false, "after_accept": true, "after_reject": true}
+    }
+  ],
+  "embeds": [
+    {
+      "id": "map",
+      "embed": "openstreetmap",
+      "bbox": "-86.5060,47.7970,-86.4940,47.8030",
+      "title": "Map of the library location",
+      "width": 425,
+      "height": 300,
+      "runs": {"no_choice": false, "after_accept": true, "after_reject": false}
+    }
+  ]
+}
