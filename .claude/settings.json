@@ -1,8 +1,19 @@
 {
   "permissions": {
+    "allow": [
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(.venv/Scripts/python.exe -m pytest tests/*)"
+    ],
     "deny": [
       "Read(./.env)",
-      "Edit(./.env)"
+      "Edit(./.env)",
+      "Read(./runs/scores/**)",
+      "Read(./runs/municipal/**)",
+      "Read(./.claude/settings.local.json)",
+      "Bash(git * --output*)"
     ]
   }
 }
+
