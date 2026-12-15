@@ -6,11 +6,12 @@ that must not match, so the rules are seen failing as well as passing.
 """
 import copy
 import json
+from difflib import SequenceMatcher
 
 import pytest
 
 from src.scoring.keys import Key, KeyError_, load_key
-from src.scoring.match import sentence_similarity, sentences_match, shorten_domain
+from src.scoring.match import normalise_sentence, sentence_similarity, sentences_match, shorten_domain
 from src.scoring.score import prf, render, run, score_log, score_site
 
 SENTENCE = "We may use the information we collect for other purposes that we choose."
@@ -94,6 +95,48 @@ def test_sentence_90_percent_rule():
     assert 0.80 <= sentence_similarity(far, SENTENCE) < 0.90  # a near miss, not a match
     assert sentences_match(close, SENTENCE) and not sentences_match(far, SENTENCE)
     assert sentences_match(SENTENCE.upper().replace(" ", "   "), SENTENCE)  # case and spacing ignored
+
+
+# Long sentences (200+ characters after cleaning). difflib's automatic "junk"
+# rule once undercounted near-exact long quotes (runs/reports/autojunk-check.md):
+# one missing word scored 77.8%. Made-up sentences only.
+LONG = ("The Harbour Lane Allotment Society records the plot number, address and telephone "
+        "number of every gardener on its waiting list, and it passes these details to the "
+        "parish council only when a plot becomes free and the council asks for them.")
+LONG_OTHER = ("Visitors to the windmill museum may photograph the grinding stones and the sails "
+              "from the public footpath, but flash photography inside the mill is not allowed "
+              "because it disturbs the barn owls nesting under the roof beams there.")
+SHORT = "Gardeners can ask the society secretary to see the details we keep about them."
+
+
+def test_long_sentences_are_long_enough():
+    assert len(normalise_sentence(LONG)) >= 200 and len(normalise_sentence(LONG_OTHER)) >= 200
+    assert len(normalise_sentence(SHORT)) < 200
+
+
+def test_long_sentence_with_one_word_missing_still_matches():
+    # Every word in turn: whether the old rule undercounted depended on which word was missing.
+    words = LONG.split(" ")
+    for n in range(len(words)):
+        shorter = " ".join(words[:n] + words[n + 1:])
+        assert sentence_similarity(LONG, shorter) >= 0.90, f"without {words[n]!r}"
+
+
+def test_long_sentence_punctuation_and_capitals_ignored():
+    assert sentence_similarity(LONG, LONG.upper().replace(",", ";").replace(".", "!")) == 1.0
+
+
+def test_short_sentence_scores_as_before():
+    # Below 200 characters the junk rule never applied, so the old result
+    # (difflib's default) and the scorer's must be identical.
+    missing = SHORT.replace(" secretary", "", 1)
+    old = SequenceMatcher(None, normalise_sentence(SHORT), normalise_sentence(missing)).ratio()
+    assert sentence_similarity(SHORT, missing) == old
+    assert sentences_match(SHORT, missing)
+
+
+def test_unrelated_long_sentences_do_not_match():
+    assert sentence_similarity(LONG, LONG_OTHER) < 0.70
 
 
 def test_cookie_wildcard_and_case():

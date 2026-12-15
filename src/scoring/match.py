@@ -53,7 +53,10 @@ def normalise_sentence(text: str) -> str:
 
 
 def sentence_similarity(a: str, b: str) -> float:
-    return SequenceMatcher(None, normalise_sentence(a), normalise_sentence(b)).ratio()
+    # autojunk=False: by default difflib ignores common characters once a text
+    # reaches 200 characters, which made near-exact quotes of long sentences
+    # score far below 90% (runs/reports/autojunk-check.md, 15 December).
+    return SequenceMatcher(None, normalise_sentence(a), normalise_sentence(b), autojunk=False).ratio()
 
 
 def sentences_match(a: str, b: str) -> bool:
