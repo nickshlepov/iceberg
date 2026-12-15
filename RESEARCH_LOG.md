@@ -593,3 +593,82 @@ test sites can use realistic vendors without ever loading a real script.
   drafts, Nick approves), with aliases for Hotjar/LinkedIn/Intercom
   wildcard cookies and the DoubleClick-through-gtag hosts.
 - Then specs, builds and checks; first Arm A runs on all 10; README.
+
+## 2026-12-15 — Session 6: permissions, bundles, scorer fix, dev keys
+
+**What was I trying to learn?**
+Whether the scorer treats long sentences fairly, and whether the ten dev
+sites can be fully specified (design, answer key, notice text) before any
+site is built.
+
+**What did I do?**
+- Permissions: the Engineer's project settings now allow only read-only git
+  and the offline test suite without asking, and deny reading `.env`, the
+  score folder, the municipal folder and the local settings file, and git
+  commands with an output switch. The score-folder rule was tested (Read
+  tool and shell both refused); the municipal rule waits for its folder.
+  Commit `068bd49`.
+- Rebuilt the dev-01 and dev-02 bundles after the stub change. New
+  fingerprints: dev-01 `8a52b1b0…`, dev-02 `de23cb3b…` (only the capture
+  time changed). The old bundles are archived byte for byte; the 13 and 14
+  Dec Arm A logs name them. `runs/bundles-archive` is git-ignored
+  (`221e7b0`).
+- The Engineer wrote the key format down (`key-schema.md`) and validated a
+  made-up example with the real loader. I then wrote the answer keys and
+  notice texts for dev-03 to dev-10 in the private folders; Nick approved
+  each design and validated each key with the real loader. Designs are in
+  the private answer-key document. Notice sizes: one short (about 370
+  words), four of about 1,000 to 1,300 words, one of about 1,700 and two of
+  about 3,000.
+- Checked what the scorer does with long sentences (read-only report, then
+  one run on made-up text). Fixed it: `autojunk=False` in the sentence
+  comparison, five new tests, 127 tests pass. Commit `e983103`, pushed.
+- Re-scored the dev-01 and dev-02 Arm A output offline with the fixed
+  scorer (written to a new file, old score copy untouched).
+
+**What did I see?**
+- Python's text comparison treats very common letters as junk once a text
+  reaches 200 characters. An exact quote of a long sentence still scored
+  100%, but a near-exact quote (one word missing) of a 230-character
+  sentence scored 77.8% (a miss) instead of 98.0%. In the Engineer's test
+  with one different word the old score fell as low as 5.6%. Short
+  sentences were unaffected.
+- The re-score of dev-01 and dev-02 is identical to the 13 Dec result: TP 5,
+  FP 0, FN 1, precision 1.00, recall 0.83, F1 0.91, 0 of 4 decoys flagged.
+  The single miss is a real miss, not a scorer effect.
+- Known scorer limits, now recorded: it cannot tell "do" from "do not"
+  (near-opposite sentences score about 91%); a finding goes to the first
+  matching entry even if that entry is already hit; any R6 finding counts
+  as an R6 hit; the list of two-part domain suffixes is incomplete; cookie
+  names are case-sensitive and ID suffixes need `*` in the key. The loader
+  now refuses two long near-opposite sentences in one key as an overlap.
+- Design lesson: a missing "third-party sharing" element is arguable on any
+  site that names its vendors (naming them is needed to avoid an unplanned
+  undisclosed-third-party finding). It is therefore not used in the dev set.
+- My errors: I first wrote an alias in the wrong form for a decoy (the
+  loader caught it at once); I earlier advised "don't ask again" for a
+  one-off script, which conflicts with floor rule 5 (no harm; logged in the
+  Constitution friction log).
+- Instruction found in outside text again: a Claude Code documentation page
+  carried instructions addressed to AI agents. Not followed; noted.
+
+**What did I decide?**
+- Fix the scorer now, before any scoring that counts, and report both sets
+  of numbers. The fix is a method change recorded here, made before any
+  test-set scoring.
+- Cases that load before the choice and persist after Reject are arguable
+  as "rejection not honoured"; they are pre-registered as neutral
+  borderline cases on the affected dev sites, before any arm has run on
+  them.
+- An empty issue list is a valid key (the clean site works).
+- Step 3 (specs and builds for dev-03 to dev-10) is not started today.
+
+**What is next?**
+- Step 3: one spec per site, facts only, no planted issues and no key. Two
+  build questions for the Engineer: whether the generator can build a
+  banner with unequal buttons in two variants, and whether a spec can switch
+  cookie behaviour per state (after Accept versus after Reject).
+- First Arm A runs on all 10 dev sites and scoring (about US$0.35); README.
+- Weekend review of the Constitution friction log (19 to 20 Dec).
+- Delete the dummy file in the score folder by hand; test the municipal
+  deny rule when that folder exists.
