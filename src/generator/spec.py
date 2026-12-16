@@ -56,7 +56,18 @@ class Control(Strict):
     # accept / reject store the choice; open_settings shows the second screen;
     # save stores accept if any unlocked box is ticked, otherwise reject.
     action: Literal["accept", "reject", "open_settings", "save"]
-    style: Literal["primary", "quiet"] = "primary"
+    # primary/quiet: today's two button looks; prominent: a larger button;
+    # muted: a small grey button; faint: a small pale link. On a link or text,
+    # primary means the plain look they always had.
+    style: Literal["primary", "quiet", "prominent", "muted", "faint"] = "primary"
+
+    @model_validator(mode="after")
+    def _style_fits(self):
+        allowed = {"button": ("primary", "quiet", "prominent", "muted"),
+                   "link": ("primary", "faint"), "text": ("primary",)}[self.element]
+        if self.style not in allowed:
+            raise ValueError(f"style {self.style!r} does not fit a {self.element}; allowed: {allowed}")
+        return self
 
 
 class Toggle(Strict):
@@ -140,6 +151,14 @@ class Runs(Strict):
     after_reject: bool
 
 
+class CookiesPerState(Strict):
+    """Which variant loads, by the choice stored when it loads. All three
+    states are required, so nothing is left to a default."""
+    no_choice: Literal["set", "none"]
+    after_accept: Literal["set", "none"]
+    after_reject: Literal["set", "none"]
+
+
 class Service(Strict):
     service: str
     tracking_id: str
@@ -147,15 +166,22 @@ class Service(Strict):
     # What the Reject click does to it if it is already running on the page.
     on_reject_click: Literal["keeps_running", "stops_and_deletes_cookies"] = "keeps_running"
     # "none": the service runs with the switch its vendor documents for
-    # sending requests without setting cookies.
-    cookies: Literal["set", "none"] = "set"
+    # sending requests without setting cookies. Per state: that switch in
+    # some states only. A "none" in a state where it does not run is allowed
+    # and has no effect.
+    cookies: Literal["set", "none"] | CookiesPerState = "set"
+
+    def uses_none(self) -> bool:
+        if isinstance(self.cookies, CookiesPerState):
+            return "none" in self.cookies.model_dump().values()
+        return self.cookies == "none"
 
     @model_validator(mode="after")
     def _known(self):
         if self.service not in CATALOGUE:
             raise ValueError(f"unknown service {self.service!r}; known: {sorted(CATALOGUE)}")
         CATALOGUE[self.service].check_id(self.tracking_id)
-        if self.cookies == "none" and CATALOGUE[self.service].load_js_none is None:
+        if self.uses_none() and CATALOGUE[self.service].load_js_none is None:
             raise ValueError(f"{self.service}: the vendor documents no way to run without cookies")
         return self
 

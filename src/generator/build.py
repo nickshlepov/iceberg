@@ -43,6 +43,17 @@ iframe { border: 1px solid #ccc; }
 .btn-quiet { background: #fff; color: #1f4e5f; }
 .text-control { color: #555; font-size: 0.9em; }
 """
+# Added to style.css only when a control uses the style, so older specs keep
+# a byte-identical style.css. #6e6e6e keeps about 4.6:1 contrast on the
+# banner's #f4f4f4.
+STYLE_EXTRA = {
+    "prominent": ".btn-lg { font-size: 1.15em; padding: 9px 23px; }\n",
+    "muted": ".btn-sm { font-size: 0.85em; padding: 6px 14px; background: #e8e8e8; color: #555; border: none; }\n",
+    "faint": "a.link-sm { font-size: 0.8em; color: #6e6e6e; text-decoration: underline; }\n",
+}
+# Spec style -> class. Plain size names, so the site's own markup never
+# describes a control as played down (rule 1 in data/synthetic/README.md).
+BUTTON_CLASS = {"primary": "btn", "quiet": "btn btn-quiet", "prominent": "btn btn-lg", "muted": "btn btn-sm"}
 
 
 def _t(s: str) -> str:
@@ -79,10 +90,10 @@ def control_id(screen: int, n: int) -> str:
 
 def _control(c, cid: str) -> str:
     if c.element == "button":
-        cls = "btn btn-quiet" if c.style == "quiet" else "btn"
-        return f'<button type="button" id="{cid}" class="{cls}">{_t(c.label)}</button>'
+        return f'<button type="button" id="{cid}" class="{BUTTON_CLASS[c.style]}">{_t(c.label)}</button>'
     if c.element == "link":
-        return f'<a href="#" id="{cid}">{_t(c.label)}</a>'
+        cls = ' class="link-sm"' if c.style == "faint" else ""  # primary: the plain link as before
+        return f'<a href="#" id="{cid}"{cls}>{_t(c.label)}</a>'
     return f'<span id="{cid}" class="text-control" tabindex="0">{_t(c.label)}</span>'
 
 
@@ -111,6 +122,12 @@ def _banner(spec: Spec) -> str:
         out += [_buttons(s.controls, 2, "      "), "    </div>"]
     out.append("  </div>")
     return "\n".join(out)
+
+
+def _style(spec: Spec) -> str:
+    b = spec.banner
+    used = {c.style for c in b.first_screen + (b.second_screen.controls if b.second_screen else [])}
+    return STYLE + "".join(rule for style, rule in STYLE_EXTRA.items() if style in used)
 
 
 def _html(spec: Spec, page: Page, title: str) -> str:
@@ -193,6 +210,37 @@ def _fn(embed_id: str) -> str:
     return embed_id[0].upper() + embed_id[1:]
 
 
+def _none_choices(spec: Spec, s) -> list | None:
+    """For per-state cookies that differ by state: the stored-choice values
+    (None = no choice yet) that get the cookie-free variant. None otherwise:
+    plain "set"/"none", or the same in every state, build as before."""
+    if isinstance(s.cookies, str):
+        return None
+    cc, c = spec.choice_cookie, s.cookies
+    values = [v for v, mode in ((None, c.no_choice), (cc.accepted, c.after_accept),
+                                (cc.rejected, c.after_reject)) if mode == "none"]
+    return values if 0 < len(values) < 3 else None
+
+
+def _load_body(spec: Spec, s) -> tuple[str, str]:
+    """(parameter list, body) of a service's load function."""
+    e = CATALOGUE[s.service]
+    none_for = _none_choices(spec, s)
+    if none_for is None:
+        cookie_free = s.cookies == "none" or (not isinstance(s.cookies, str) and s.cookies.no_choice == "none")
+        return "", _body(e.load_js_none if cookie_free else e.load_js, s.tracking_id)
+    # A click passes the new choice in; a page load uses the stored one.
+    lits = ", ".join("null" if v is None else f"'{v}'" for v in none_for)
+    return "choice", "\n".join([
+        "  if (choice === undefined) choice = siteChoice;",
+        f"  if ([{lits}].indexOf(choice) !== -1) {{",
+        textwrap.indent(_body(e.load_js_none, s.tracking_id), "  "),
+        "  } else {",
+        textwrap.indent(_body(e.load_js, s.tracking_id), "  "),
+        "  }",
+    ])
+
+
 def _services_js(spec: Spec) -> str:
     cc = spec.choice_cookie
     out = [
@@ -205,12 +253,13 @@ def _services_js(spec: Spec) -> str:
     ]
     for s in spec.services:
         e = CATALOGUE[s.service]
+        params, body = _load_body(spec, s)
         out += [
             "",
-            f"function load{e.function}() {{",
+            f"function load{e.function}({params}) {{",
             f"  if (siteLoaded.{e.function}) return;",
             f"  siteLoaded.{e.function} = true;",
-            _body(e.load_js_none if s.cookies == "none" else e.load_js, s.tracking_id),
+            body,
             "}",
             f"function stop{e.function}() {{",
             _body(e.stop_js, s.tracking_id),
@@ -245,13 +294,17 @@ def _consent_js(spec: Spec) -> str:
     # What a stored choice starts or stops at the moment of the click.
     items = [(CATALOGUE[s.service].function, s.runs, s.on_reject_click != "keeps_running") for s in spec.services]
     items += [(_fn(e.id), e.runs, e.on_reject_click != "keeps_running") for e in spec.embeds]
-    on_accept = [f"      load{fn}();" for fn, runs, _ in items if runs.after_accept]
+    # Load functions that pick a variant by choice get the new choice passed
+    # in, because siteChoice was read when the page loaded.
+    by_choice = {CATALOGUE[s.service].function for s in spec.services if _none_choices(spec, s)}
+    arg = lambda fn, value: f"'{value}'" if fn in by_choice else ""
+    on_accept = [f"      load{fn}({arg(fn, cc.accepted)});" for fn, runs, _ in items if runs.after_accept]
     on_reject = []
     for fn, runs, stops in items:
         if runs.no_choice and stops:
             on_reject.append(f"      stop{fn}();")
         elif runs.after_reject:
-            on_reject.append(f"      load{fn}();")
+            on_reject.append(f"      load{fn}({arg(fn, cc.rejected)});")
 
     out = [
         "// Cookie banner.",
@@ -324,7 +377,7 @@ def build(spec: Spec, out_dir: Path) -> tuple[Path, Path]:
     files = {
         "index.html": _html(spec, spec.home, spec.site_name),
         "privacy.html": _html(spec, spec.notice, f"{spec.notice.title} · {spec.site_name}"),
-        "style.css": STYLE,
+        "style.css": _style(spec),
         "js/site.js": _site_js(spec),
         "js/services.js": _services_js(spec),
         "js/consent.js": _consent_js(spec),
