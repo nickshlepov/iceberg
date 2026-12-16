@@ -744,3 +744,34 @@ behaviour matches its design before any arm sees it.
   run approved one at a time), then scoring by Nick.
 - README.
 - Friction log goes to Nick's collaboration-rules chat on Friday 18 Dec.
+
+### Addendum, 2026-12-16, 11:05, decided before the first run on dev-03 to dev-10
+
+Rules fixed before any Arm A output on these sites is seen:
+- **Runs:** one run per site in this first pass (the three-run pilot comes
+  later). dev-03 alone first, as an end-to-end check of a generated bundle;
+  then the other nine in one command. dev-01 and dev-02 are run again on
+  their current bundles (the 13 Dec runs used older bundles).
+- **Re-run rule:** a site may be run again only if no answer was billed or
+  given: `api_error`, `bundle_error`, and `harness_error` before the call.
+  `ok`, `schema_failure`, `refusal` and `truncated` are never re-run and
+  count as they are (a failed run counts its planted issues as misses).
+  The scorer uses only the newest log per site, so re-running cannot
+  double-count, but only the cases above may be re-run.
+- **Who runs it:** Nick, in his own terminal, so every spend is his own
+  action and the `.env` deny rule does not come into it.
+- **Expected cost:** about US$0.45 to US$0.65 for ten sites; worst case
+  about US$6.80, under the Console cap of about US$10.
+- No key is changed after seeing any arm's output.
+
+
+### 2026-12-16, 12:50 — Step 4: first Arm A pass on all ten dev sites
+
+Run by Nick in his own terminal under the rules above: dev-03 alone first (an end-to-end check of a generated bundle), then the other nine. Arm A, `claude-sonnet-5-5`, effort high, one run per site, newest log per site scored. All ten outcomes ok; no re-runs.
+
+- **Cost and time:** US$0.4215 in total (about US$0.03 to US$0.05 per site), 81.4 s. Under the US$0.45 to US$0.65 estimate; far under the US$10 cap.
+- **Result (pooled, strict):** TP 21, FP 0, FN 4; precision 1.00, recall 0.84, F1 0.91. The type-only score is the same. False-signal rate 0 of 20 decoys flagged. 2 borderline items flagged (neutral).
+- **Per site:** five sites with no miss; four sites with one miss each; the clean site gave an empty answer, which is correct.
+- **The four misses**, read from the logs against the private keys (no key changed): two absent notice elements, one visual difference between banner buttons, one indirect contradiction between a neutral vendor name and a claim. They are arm misses, not bundle or key faults. Not checked: whether the arm used the banner image on the banner miss.
+- **Planning point:** Arm A at F1 0.91 leaves at most 0.09 for Arm C, while H1 needs +0.05. The dev set is small (25 planted issues), so 0.91 is a first look, not a result. The test set has to be hard enough to leave Arm A room to fail, or H1 cannot be shown either way. To discuss with the second labeller and when planning the test brief.
+- The two 13 Dec logs for dev-01 and dev-02 stay on disk; the scorer uses the newest.
