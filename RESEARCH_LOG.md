@@ -775,3 +775,13 @@ Run by Nick in his own terminal under the rules above: dev-03 alone first (an en
 - **The four misses**, read from the logs against the private keys (no key changed): two absent notice elements, one visual difference between banner buttons, one indirect contradiction between a neutral vendor name and a claim. They are arm misses, not bundle or key faults. Not checked: whether the arm used the banner image on the banner miss.
 - **Planning point:** Arm A at F1 0.91 leaves at most 0.09 for Arm C, while H1 needs +0.05. The dev set is small (25 planted issues), so 0.91 is a first look, not a result. The test set has to be hard enough to leave Arm A room to fail, or H1 cannot be shown either way. To discuss with the second labeller and when planning the test brief.
 - The two 13 Dec logs for dev-01 and dev-02 stay on disk; the scorer uses the newest.
+
+
+### 2026-12-16, 13:55 — README, licence and motto; the 10 January block is complete
+
+- **Commits pushed:** `bbce7c8` (research log: pre-run rules and the step 4 results) and `99bb666` (README and MIT licence).
+- **README:** rewritten from the earlier version: status with what is built (no results), approach, repository layout from the real folder names, how to run the offline tests, what is private and why, privacy of results, licence. The pre-registration is described as planned, not done. The Engineer checked it against the repo (no private content, every named folder and module exists, 146 tests pass); the setup lines were written from file names and not run.
+- **Licence:** MIT, "Copyright (c) 2026 Nick Shlepov". Before this the repo had no licence.
+- **Motto:** the README motto is now "What's below the waterline?". The older motto stays in other documents until Nick aligns them.
+- **Open:** `pydantic` is used in three modules but not listed in `requirements.txt` (installed through `anthropic`); to be added as a separate small change.
+- **Block status:** steps 1 to 5 of the 10 January plan are done on 16 December (about three sessions were planned). Next: plan Arm B and C, the second labeller, the test-set brief and the pilot.
