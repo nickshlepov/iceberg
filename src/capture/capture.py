@@ -311,6 +311,7 @@ def capture_site(site_id: str, site_dir: Path | None = None, clickpath_file: Pat
     site_dir and clickpath_file are optional: left out, the site is taken from
     data/synthetic/ as always; given, a site elsewhere (such as a generated
     one) is captured with the same stubs and rules."""
+    given_dir = site_dir is not None
     site_dir, clickpath_file = site_paths(site_id, site_dir, clickpath_file)
     stubs_file = SYNTHETIC / "stubs" / "stubs.json"
     if not site_dir.is_dir() or not clickpath_file.is_file():
@@ -351,13 +352,23 @@ def capture_site(site_id: str, site_dir: Path | None = None, clickpath_file: Pat
         "banner": banner,
         "notice": notice,
     }
+    if given_dir:
+        # Where the site was taken from, so the bundle builder can check the
+        # capture against the same folders. Not copied into the bundle.
+        record["site_paths"] = {"site": _where(site_dir), "clickpath": _where(clickpath_file)}
     return record
 
 
-def run(site_id: str) -> Path:
+def _where(path: Path) -> str:
+    """Repo-relative path if inside the repository, else the full path."""
+    path = Path(path).resolve()
+    return path.relative_to(REPO).as_posix() if path.is_relative_to(REPO) else str(path)
+
+
+def run(site_id: str, site_dir: Path | None = None, clickpath_file: Path | None = None) -> Path:
     """Capture one site and write the record to runs/captures/<site>/, with
     the banner screenshot next to it as <stamp>-banner.png."""
-    record = capture_site(site_id)
+    record = capture_site(site_id, site_dir, clickpath_file)
     OUT_DIR.joinpath(site_id).mkdir(parents=True, exist_ok=True)
     stamp = record["captured_at"].replace(":", "").replace("+0000", "Z")
     out = OUT_DIR / site_id / f"{stamp}.json"
@@ -421,10 +432,19 @@ if __name__ == "__main__":
         action="store_true",
         help="also write data/synthetic/expected/<site>.json for the regression test",
     )
+    parser.add_argument(
+        "--generated",
+        action="store_true",
+        help="take each site from runs/generated/<site>/ (site/ and clickpath.json) instead of data/synthetic/",
+    )
     args = parser.parse_args()
+    if args.generated and args.save_expected:
+        # Expected files are committed; facts about generated (private) sites stay out of them.
+        parser.error("--generated cannot be used with --save-expected")
     exit_code = 0
     for site in args.sites:
-        out = run(site)
+        gen = REPO / "runs" / "generated" / site
+        out = run(site, gen / "site", gen / "clickpath.json") if args.generated else run(site)
         summarize(out)
         record = json.loads(out.read_text(encoding="utf-8"))
         if not record["valid"]:

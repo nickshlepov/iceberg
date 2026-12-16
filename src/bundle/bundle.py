@@ -103,7 +103,16 @@ def check_usable(record: dict, site_id: str) -> None:
             f"{name} was made by harness {record.get('harness_version')}, before the notice "
             f"and banner were captured (needs {HARNESS_VERSION}); capture the site again"
         )
-    current = fingerprints(site_id)
+    # A site captured from other folders (a generated site) is checked against
+    # those folders; a data/synthetic site, as always, against its own.
+    where = record.get("site_paths")
+    if where:
+        site_dir, clickpath = REPO / where["site"], REPO / where["clickpath"]  # a full path stays as it is
+        if not site_dir.is_dir() or not clickpath.is_file():
+            raise BundleError(f"{name} was made from {where['site']}, which no longer exists")
+        current = fingerprints(site_id, site_dir, clickpath)
+    else:
+        current = fingerprints(site_id)
     changed = [k for k in current if record["fingerprints"].get(k) != current[k]]
     if changed:
         raise BundleError(f"{name} is out of date: {', '.join(changed)} changed since; capture the site again")

@@ -672,3 +672,75 @@ site is built.
 - Weekend review of the Constitution friction log (19 to 20 Dec).
 - Delete the dummy file in the score folder by hand; test the municipal
   deny rule when that folder exists.
+
+## 2026-12-16 — Session 7: generator additions, eight dev sites built and bundled
+
+**What was I trying to learn?**
+Whether the site generator can build the eight remaining dev sites exactly
+as designed (including two unequal-banner variants and cookie behaviour that
+differs between Accept and Reject), and whether every site's captured
+behaviour matches its design before any arm sees it.
+
+**What did I do?**
+- Asked the Engineer what the generator could already build (read-only
+  report). Three of the four needs were small changes or already possible.
+- Added three control styles (large coloured button, small grey button,
+  faint link) and a per-state cookie setting (cookies after Accept,
+  cookie-free after Reject). 16 new tests; the existing dev-01 and dev-02
+  sites rebuild byte for byte. Commit `6efaa68`, pushed; 143 tests pass.
+  One existing test failed on the first attempt because the new CSS changed
+  a pinned file; the fix was to add each CSS rule only when a spec uses it,
+  not to change the test.
+- Decided that the dev specs (which hold notice text) live in a git-ignored
+  private folder inside the repo, never committed.
+- Wrote a facts-only build sheet for each of dev-03 to dev-10 (no planted
+  issues, no key, no hints). The Engineer wrote each spec, built each site,
+  checked that every notice and home-page sentence reached the built site
+  word for word, and captured the three states offline. Eight sites, all
+  with zero text differences.
+- Compared every per-state capture with its private design. All eight
+  match; I looked at the banner screenshots of the sites with unequal
+  banners and of five equal-banner sites.
+- Added a small change so generated sites go through the standard capture
+  and bundle path (capture option for generated sites; fingerprints checked
+  against the recorded folders; the option is refused together with saving
+  expected facts). 146 tests pass. Bundles for dev-03 to dev-10 built in
+  `runs/bundles/`; the dev-01 and dev-02 bundle hashes are unchanged. The
+  commit hash for this change goes in the next entry.
+
+**What did I see?**
+- A build sheet of mine made a vendor that loads before the choice also load
+  after Reject. That would have made the site contradict its design and its
+  key. The capture showed it; I corrected the sheet, the Engineer rebuilt,
+  and the new capture matched. Rule from now on: a vendor that loads before
+  the choice does not load after Reject unless a design says so, and every
+  capture is read against its design.
+- The bundle's sentence splitter treats "Inc." as an abbreviation, so a
+  sentence that ends with it merges with the next. One notice sentence (not
+  in any key) was reworded before any run. The splitter was not changed.
+- The generator allows one sentence per list item. Two-sentence list items
+  were written as paragraphs with the same words.
+- After a click the capture visits the notice page, so an embed that lives
+  only on the home page does not appear in the after-states. This does not
+  affect any key.
+- Bundled notice sentence counts equal the source counts for all eight
+  sites. The sites' own cookies show "No description available" in the
+  bundles, as dev-01's does.
+
+**What did I decide?**
+- Notice text reaches the bundles and so the API on a paid run. This is
+  inherent in the method (the arms must read the notice); the text is
+  fictional and written by us. Accepted.
+- One design ambiguity (a vendor's timing after Reject) was resolved in the
+  direction that keeps the key unchanged and adds no borderline entry.
+- No key was changed after seeing any arm's output; no arm has run on
+  dev-03 to dev-10.
+- Model question: Nick may trial a different Claude model for the research
+  chat after the January milestone, keeping the current chat for comparison.
+  A handoff package is kept up to date at the end of each session.
+
+**What is next?**
+- First Arm A runs on all ten dev sites (about US$0.35 in total; each paid
+  run approved one at a time), then scoring by Nick.
+- README.
+- Friction log goes to Nick's collaboration-rules chat on Friday 18 Dec.

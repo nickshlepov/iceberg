@@ -102,6 +102,39 @@ def test_invalid_capture_is_refused(captured):
         build_bundle(record, record["banner"].get("screenshot_png"), load_reference())
 
 
+# Sites captured from folders outside data/synthetic (generated sites): the
+# record notes the folders, and the out-of-date check uses them.
+
+def test_capture_from_given_folders_bundles_and_goes_stale(tmp_path):
+    """Slow (one capture). A generated copy of dev-01 bundles; after one site
+    file changes, the same capture is refused."""
+    from src.capture.capture import capture_site
+    from src.generator.build import build
+    from src.generator.spec import load
+    site_dir, cp = build(load(Path(__file__).resolve().parents[1] / "data" / "synthetic" / "specs" / "dev-01.json"),
+                         tmp_path / "gen")
+    record = capture_site("dev-01", site_dir, cp)
+    assert record["site_paths"] == {"site": str(site_dir), "clickpath": str(cp)}  # outside the repo: full paths
+    png = record["banner"].get("screenshot_png")
+    bundle = build_bundle(record, png, load_reference())
+    assert "site_paths" not in json.dumps(bundle)  # where the site sat never reaches the bundle
+    with open(site_dir / "style.css", "a", encoding="utf-8") as f:
+        f.write("/* changed */\n")
+    with pytest.raises(BundleError, match="out of date: site"):
+        build_bundle(record, png, load_reference())
+
+
+def test_record_of_a_synthetic_site_has_no_folder_note(captured):
+    assert "site_paths" not in captured("dev-01")  # checked against data/synthetic as before
+
+
+def test_generated_with_save_expected_is_refused():
+    import subprocess, sys
+    done = subprocess.run([sys.executable, "-m", "src.capture.capture", "--generated", "--save-expected", "dev-03"],
+                          capture_output=True, text=True, cwd=Path(__file__).resolve().parents[1], timeout=60)
+    assert done.returncode != 0 and "--generated cannot be used with --save-expected" in done.stderr
+
+
 def _strings(value):
     """Every string inside a loaded JSON value."""
     if isinstance(value, str):
