@@ -785,3 +785,22 @@ Run by Nick in his own terminal under the rules above: dev-03 alone first (an en
 - **Motto:** the README motto is now "What's below the waterline?". The older motto stays in other documents until Nick aligns them.
 - **Open:** `pydantic` is used in three modules but not listed in `requirements.txt` (installed through `anthropic`); to be added as a separate small change.
 - **Block status:** steps 1 to 5 of the 10 January plan are done on 16 December (about three sessions were planned). Next: plan Arm B and C, the second labeller, the test-set brief and the pilot.
+
+
+### 2026-12-16, 18:00 — Correction: one planted issue conflicts with the rubric
+
+- **What I found:** reading the rubric file the arm uses (the R6 section) shows that colour and contrast are out of scope for R6, and the bundle records each banner control's type from its HTML element, not from how it looks. One development site plants an R6 issue whose only feature is that two real buttons differ in colour and size. By the rubric that is not R6.
+- **What it means:** the arm's missing finding on that site follows the rubric, so the 13:55 entry's statement that all four misses were arm misses, not key faults, is wrong for that one. The other three misses stand as arm misses. The planted issue was written by the researcher's research partner (a design error), not by the arm.
+- **State:** the key is unchanged, no arm was re-run, and nothing was scored differently. The decision is pending: remove the planted issue as a logged correction (the plan's rule for a planted issue shown to be wrong; results reported before and after), leave it as a known error, or change the rubric (not recommended: it would move the goalposts after a result).
+- **Consequence for the dev set:** if it is removed, R6 has two planted issues, not three, so one more rubric-compliant banner site is needed.
+- **Lesson:** check each planted issue against the rubric text itself, not only against the design intent; the key loader cannot catch this.
+
+
+### 2026-12-16, 18:15 — Decision: the conflicting planted issue is removed; corrected scores
+
+- **Decision (Nick, option a):** the planted R6 issue that conflicts with the rubric is removed from its development key, and only that entry. Nothing else in that key changed; the site, capture and bundle are unchanged; no arm was re-run. Reason: the rubric excludes colour and contrast from R6. This is the plan's rule for a planted issue shown to be wrong, here shown wrong by the rubric text and not by the arm's output.
+- **Arm A, first pass, before the correction:** TP 21, FP 0, FN 4; precision 1.00, recall 0.84, F1 0.91; 0 of 20 decoys flagged.
+- **After the correction:** TP 21, FP 0, FN 3; precision 1.00, recall 0.88, F1 0.93; 0 of 20 decoys flagged. Type-only score identical. Only one site changed (one miss became none). Both scoring files are kept; the results are reported both ways, as the plan says for corrections.
+- **Consequence:** the development set now has two R6 issues, not three. One more rubric-compliant banner site is needed.
+- **Difficulty:** Arm A is near the ceiling on this set (0.93). The plan's pilot check applies: test-site difficulty is raised before the test brief is written. Direction, to be fixed in a written difficulty specification: harder to read and judge (absent elements, indirect contradictions, longer notices, more overlaps and near-miss false signals), never more ambiguous; defined by features and quotas before any result; test results reported by difficulty tier as well as pooled; harder development sites added so tuning Arms B and C can show something.
+- **Next:** rule-based baseline decisions, then the difficulty specification, then the Arm B and C designs.
