@@ -26,6 +26,7 @@ organisations have been assessed so far.
   advance. Decoys check that the arms do not report non-issues.
 - The plan will be pre-registered on OSF and GitHub before any test
   run. The research log is append-only.
+- The research-integrity rules are public: see [RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md).
 
 ## Repository layout
 - `plan/` research plan and governance documents
