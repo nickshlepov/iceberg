@@ -2,6 +2,7 @@
 
     python -m src.scoring.score --keys <folder> --arm A [--sites dev-01 dev-02]
                                 [--runs <log> ...] [--out <file>] [--details]
+                                [--types R4 R5 R6]
 
 Keys live outside the repository: <folder>/<site_id>.json (format in
 src/scoring/keys.py). By default the latest run log of the arm per site is
@@ -21,6 +22,11 @@ Rules (plan "Scoring", decisions of 14 December):
   "decoys flagged" (distinct decoys);
 - a failed run is listed as failed and its planted issues count as misses;
 - pooled precision, recall and F1 over all scored sites.
+
+--types (baseline spec, section 9): only the listed issue types count.
+Findings, planted issues, borderline cases and decoys of other types are
+left out, so an arm and the rule-based baseline can be compared on the same
+subset. The baseline is scored only this way, on R4, R5 and R6.
 """
 import argparse
 import json
@@ -36,6 +42,9 @@ from src.scoring.match import location_matches, r7_matches
 RUNS_DIR = REPO / "runs" / "arms"
 SCORES_DIR = REPO / "runs" / "scores"
 FALSE_SIGNAL_LIMIT = 0.20  # plan: an arm above this is unacceptable, whatever its F1
+ALL_TYPES = ["R1", "R2", "R3", "R4", "R5", "R6", "R7"]
+BASELINE_ARM = "baseline"
+BASELINE_TYPES = {"R4", "R5", "R6"}  # baseline spec 9: never a seven-type F1
 
 
 @dataclass
@@ -158,10 +167,29 @@ def latest_log(arm: str, site_id: str, runs_dir: Path = RUNS_DIR) -> Path | None
     return None
 
 
-def score_log(key: Key, log: dict) -> SiteScore:
+def restrict(key: Key, types) -> Key:
+    """A copy of the key with only the given issue types; a decoy keeps only
+    its types inside the subset and drops out if none is left."""
+    types = set(types)
+    decoys = [d.model_copy(update={"issue_types": [t for t in d.issue_types if t in types]})
+              for d in key.decoys if types & set(d.issue_types)]
+    return key.model_copy(update={
+        "issues": [i for i in key.issues if i.issue_type in types],
+        "borderline": [b for b in key.borderline if b.issue_type in types],
+        "decoys": decoys,
+    })
+
+
+def score_log(key: Key, log: dict, types=None) -> SiteScore:
+    """Score one run log; with types, only those issue types count."""
+    if types is not None:
+        key = restrict(key, types)
     outcome = log.get("outcome")
     if outcome == "ok" and isinstance(log.get("findings"), list):
-        s = score_site(key, log["findings"])
+        findings = log["findings"]
+        if types is not None:
+            findings = [f for f in findings if f.get("issue_type") in types]
+        s = score_site(key, findings)
     else:
         s = score_site(key, None, status=f"failed ({outcome})")
     s.log = log
@@ -179,12 +207,15 @@ def _versions(logs, getter):
     return " / ".join(values) if values else "–"
 
 
-def render(arm: str, scores: list[SiteScore], keys: dict, keys_folder, notes: list[str], details=False) -> str:
+def render(arm: str, scores: list[SiteScore], keys: dict, keys_folder, notes: list[str], details=False,
+           types=None) -> str:
     logs = [s.log for s in scores if s.log]
     g = lambda *path: (lambda l: _get(l, *path))
+    # A subset score must never be mistaken for a full one: say so on line one.
+    subset = f" · types {', '.join(sorted(types))} only (subset view)" if types is not None else ""
     lines = [
         f"Arm {arm} · prompt {_versions(logs, g('prompt', 'version'))} · rubric {_versions(logs, g('rubric', 'version'))}"
-        f" · model {_versions(logs, g('model_served'))} · effort {_versions(logs, g('effort'))}",
+        f" · model {_versions(logs, g('model_served'))} · effort {_versions(logs, g('effort'))}{subset}",
         f"Sites: {', '.join(s.site_id for s in scores)} · keys: {keys_folder} "
         f"({', '.join(k.key_version for k in keys.values())})",
         "",
@@ -266,8 +297,19 @@ def _get(d, *path):
 
 # ---------------------------------------------------------------- command line
 
-def run(keys_folder: Path, arm: str, sites=None, run_files=None, runs_dir: Path = RUNS_DIR):
-    """Score and return (scores, keys, notes)."""
+def check_types(arm: str, types) -> None:
+    """Stop with a message if --types names an unknown type, or if the
+    rule-based baseline would get a score outside R4, R5 and R6."""
+    unknown = [t for t in types or [] if t not in ALL_TYPES]
+    if unknown:
+        sys.exit(f"Unknown issue type(s) {unknown}; use R1 to R7")
+    if arm == BASELINE_ARM and (types is None or not set(types) <= BASELINE_TYPES):
+        sys.exit("The baseline is scored only on R4, R5 and R6 (baseline spec 9): add --types R4 R5 R6")
+
+
+def run(keys_folder: Path, arm: str, sites=None, run_files=None, runs_dir: Path = RUNS_DIR, types=None):
+    """Score and return (scores, keys, notes). types: only these issue types count."""
+    check_types(arm, types)
     keys_folder = Path(keys_folder)
     if not keys_folder.is_dir():
         sys.exit(f"No key folder at {keys_folder}")
@@ -301,7 +343,7 @@ def run(keys_folder: Path, arm: str, sites=None, run_files=None, runs_dir: Path 
             scores.append(SiteScore(site_id=site, status="no run", decoys_total=len(key.decoys)))
             notes.append(f"{site}: no run of arm {arm}; left out of the totals, which are incomplete")
             continue
-        scores.append(score_log(key, log))
+        scores.append(score_log(key, log, types))
     return scores, keys, notes
 
 
@@ -313,15 +355,17 @@ if __name__ == "__main__":
     parser.add_argument("--runs", nargs="+", type=Path, help="run logs to score (default: latest per site)")
     parser.add_argument("--out", type=Path, help="file to save the form to (default runs/scores/<arm>/<time>.md)")
     parser.add_argument("--details", action="store_true", help="add the per-finding table to the saved file only")
+    parser.add_argument("--types", nargs="+", help="score only these issue types, e.g. R4 R5 R6 (subset view)")
     args = parser.parse_args()
 
-    scores, keys, notes = run(args.keys, args.arm, args.sites, args.runs)
+    scores, keys, notes = run(args.keys, args.arm, args.sites, args.runs, types=args.types)
     if not scores:
         sys.exit("Nothing to score.\n" + "\n".join(notes))
-    form = render(args.arm, scores, keys, args.keys, list(notes))
+    form = render(args.arm, scores, keys, args.keys, list(notes), types=args.types)
     print(form)
-    out = args.out or SCORES_DIR / args.arm / (datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%SZ") + ".md")
+    suffix = "-" + "".join(sorted(args.types)) if args.types else ""
+    out = args.out or SCORES_DIR / args.arm / (datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%SZ") + suffix + ".md")
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(render(args.arm, scores, keys, args.keys, list(notes), details=args.details),
+    out.write_text(render(args.arm, scores, keys, args.keys, list(notes), details=args.details, types=args.types),
                    encoding="utf-8", newline="\n")
     print(f"saved: {out}")

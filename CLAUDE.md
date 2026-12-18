@@ -77,6 +77,8 @@ the request did not name; or take a hard-to-undo step (delete, push, send).
   each arm's system prompt.
 - `src/arms/` — the arms and the shared finding schema:
   `python -m src.arms.arm_a dev-01` (paid API call; key from `.env`)
+- `src/baseline/` — rule-based baseline, R4–R6 only, no API call:
+  `python -m src.baseline.run dev-01`
 - `src/scoring/` — scores arm runs against answer keys kept outside the
   repository: `python -m src.scoring.score --keys <folder> --arm A`
   (Nick runs it on real keys; tests use made-up keys only)
