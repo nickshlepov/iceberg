@@ -855,3 +855,14 @@ Run by Nick in his own terminal under the rules above: dev-03 alone first (an en
 - **Captures out of date.** Adding a stand-in file changed the stubs fingerprint, so every earlier capture is out of date. The earlier baseline and Arm A logs keep their bundle hashes; the facts will be compared before and after a re-capture. Decision of the researcher: no re-capture until the six harder sites are built, so that it happens once.
 - **Prediction recorded before scoring.** The rule-based baseline should find the one vendor in its table (two of the four tracking-behaviour entries) and miss the invented vendor.
 - **Tests.** 227 offline tests pass (212 before). The text check reported no differences between the notice and the page, and on a deliberately altered copy it reported both changed sentences.
+
+
+### 2026-12-18, 12:15 — Second harder development site; naming rule for private files
+
+- **Site.** The second of six harder development sites (tier 1: one difficulty feature, an indirect contradiction between a notice claim and what the site does) was written, built and captured with existing vendors only. No generator, test or stand-in change was needed; the tests still pass (227). The researcher decided not to use a fresh-reader review for this site, because it is not among the hardest and its one planted cue is a clear phrase. The answer key was written before any arm or baseline saw the site.
+- **Design change before the build, recorded.** One planned decoy (a chat widget whose cookies stay after Reject) was replaced by necessary first-party cookies and a consented tracker. Reason: under the rubric's R5 sentence a non-essential cookie left after Reject counts, so the chat decoy would have been arguable. A decoy has to be decidable. The change was made before any run.
+- **Build check.** The capture matches the design in all three states; the text check reported no differences (72 sentences, 10 headings).
+- **Prediction recorded before scoring.** The rule-based baseline finds nothing on this site (no tracker runs before the choice and no cookie remains after Reject).
+- **Captures.** Only the first and second harder sites have current captures; every earlier capture is out of date since the stub change of 11:45. Still deferred until the last harder site, then one re-capture with a before and after comparison of the facts.
+- **Naming rule (decision of the researcher).** An answer key and a build spec had the same file name in two folders. Private build specs are now `dev-NN-spec.json` in `private/dev-specs/`; answer keys keep `dev-NN.json` in the private keys folder, because the scorer requires a key's file name to equal its site id. The Engineer found no tracked file naming the old spec paths; four lines in two untracked helper scripts were updated.
+- **Time.** About 20 minutes of the researcher's time from approval to a built and captured site, no new infrastructure.
