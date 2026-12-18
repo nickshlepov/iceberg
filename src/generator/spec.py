@@ -83,15 +83,19 @@ class SecondScreen(Strict):
 
 
 class Banner(Strict):
-    text: str = Field(description="The banner's text; {link} marks where the notice link sits")
-    link_text: str
+    text: str = Field(description="The banner's text; {link}, if present, marks where the notice link sits")
+    link_text: Optional[str] = None  # needed only when the text has a {link}
     first_screen: list[Control] = Field(min_length=1)
     second_screen: Optional[SecondScreen] = None
 
     @model_validator(mode="after")
     def _controls(self):
-        if self.text.count("{link}") != 1:
-            raise ValueError("banner text needs exactly one {link}")
+        # Zero or one notice link: a banner may have no link at all (dev-11).
+        links = self.text.count("{link}")
+        if links > 1:
+            raise ValueError("banner text may hold at most one {link}")
+        if links == 1 and not self.link_text:
+            raise ValueError("banner text has a {link}, so link_text is needed")
         first = [c.action for c in self.first_screen]
         second = [c.action for c in self.second_screen.controls] if self.second_screen else []
         if "save" in first:

@@ -172,6 +172,30 @@ def test_odd_style_combinations_are_refused(element, style):
         Spec.model_validate(changed(RAW, edit))
 
 
+# ---------------------------------------------------------------- banner without a notice link
+# A banner text may hold no {link} (dev-11 build sheet, Nick 18 Dec); then
+# link_text is not needed and the banner has its buttons only.
+
+def test_banner_without_notice_link(tmp_path):
+    def edit(r):
+        r["banner"]["text"] = "We use cookies. You can choose Accept or Reject."
+        del r["banner"]["link_text"]
+    site_dir, _ = build(Spec.model_validate(changed(RAW, edit)), tmp_path / "a")
+    page = (site_dir / "index.html").read_text(encoding="utf-8")
+    banner = page.split('<div id="banner-main">')[1].split("</div>")[0]
+    assert "<p>We use cookies. You can choose Accept or Reject.</p>" in banner
+    assert "<a " not in banner
+
+
+@pytest.mark.parametrize("edit, message", [
+    (lambda r: r["banner"].update(text="See {link} and {link}."), "at most one"),
+    (lambda r: r["banner"].pop("link_text"), "link_text"),
+], ids=["two links", "link without link_text"])
+def test_banner_link_rules(edit, message):
+    with pytest.raises(ValidationError, match=message):
+        Spec.model_validate(changed(RAW, edit))
+
+
 # Hashes of today's generator output, recorded before the styles and per-state
 # cookies were added (16 December): old specs must build exactly as before.
 OLD_FILES = {

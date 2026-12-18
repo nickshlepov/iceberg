@@ -58,10 +58,17 @@ VENDORS = {
     # Pinterest: lifetimes and the third-party domain not documented; chosen.
     "pinterest_tag": {"hosts": {"s.pinimg.com", "ct.pinterest.com"},
                       "cookies": {("_pin_unauth", FIRST, 365), ("_pinterest_ct_ua", ".pinterest.com", 365)}},
+    # Tallyfox Analytics: an invented vendor (dev-11 build sheet); script and
+    # collection request on one host, no cookies, no storage.
+    "tallyfox_analytics": {"hosts": {"collect.tallyfox-analytics.com"}, "cookies": set()},
     "openstreetmap": {"hosts": {"www.openstreetmap.org"}, "cookies": set()},
     "vimeo": {"hosts": {"player.vimeo.com"}, "cookies": {("vuid", "player.vimeo.com", 730)}},
     "youtube_nocookie": {"hosts": {"www.youtube-nocookie.com"}, "cookies": set()},
 }
+# Invented vendors: no real company, so nothing true to quote in the reference
+# list. They are left out of the reference check, and must have no entry
+# (Nick, 18 Dec: dev-11 question 6).
+INVENTED = {"tallyfox_analytics"}
 # With cookies "none": the hosts still asked, and no cookie at all.
 NO_COOKIE_HOSTS = {
     "google_analytics": {"www.googletagmanager.com", "www.google-analytics.com"},
@@ -142,10 +149,21 @@ def test_every_vendor_is_offered_and_answered():
 
 def test_every_vendor_cookie_and_host_is_described():
     for key, facts in VENDORS.items():
+        if key in INVENTED:
+            continue  # checked the other way round below
         for host in facts["hosts"]:
             assert describe_host(host, REFERENCE) != NO_DESCRIPTION, f"{key}: no reference entry for {host}"
         for name, _, _ in facts["cookies"]:
             assert describe_cookie(name, REFERENCE) != NO_DESCRIPTION, f"{key}: no reference entry for cookie {name}"
+
+
+def test_invented_vendors_have_no_reference_entry():
+    assert INVENTED <= set(VENDORS)
+    for key in INVENTED:
+        for host in VENDORS[key]["hosts"]:
+            assert describe_host(host, REFERENCE) == NO_DESCRIPTION, f"{key}: reference entry for {host}"
+        for name, _, _ in VENDORS[key]["cookies"]:
+            assert describe_cookie(name, REFERENCE) == NO_DESCRIPTION, f"{key}: reference entry for cookie {name}"
 
 
 def test_new_reference_entries_say_when_they_were_read():
@@ -166,6 +184,7 @@ def test_listed_ids_have_the_right_shape(key):
     ("doubleclick", "DC-1234567"), ("intercom", "abcd1234"),
     ("linkedin_insight", "1234567"), ("microsoft_clarity", "abcdefghij"),
     ("hotjar", "1234567"), ("x_pixel", "o1abc"), ("pinterest_tag", "2612345678901"),
+    ("tallyfox_analytics", "tf-1234567"),
 ])
 def test_other_ids_are_refused(key, real_looking):
     with pytest.raises(ValueError, match="not one of the known invalid IDs"):
@@ -206,7 +225,7 @@ def test_cookies_set(vendors_capture):
 
 def test_vendors_without_cookies_set_none(vendors_capture):
     domains = {c["domain"].lstrip(".") for c in first_state(vendors_capture)["cookies"]}
-    for key in ("openstreetmap", "youtube_nocookie"):
+    for key in ("openstreetmap", "youtube_nocookie", "tallyfox_analytics"):
         for host in VENDORS[key]["hosts"]:
             assert not any(host.endswith(d) or d.endswith(host) for d in domains), key
 

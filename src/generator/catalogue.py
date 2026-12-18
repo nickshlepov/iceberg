@@ -250,9 +250,26 @@ PINTEREST_TAG = CatalogueEntry(
     document.cookie = '_pin_unauth=; path=/; max-age=0';""",
 )
 
+# An invented vendor (dev-11): one host for its script and its collection
+# request.
+TALLYFOX_ANALYTICS = CatalogueEntry(
+    key="tallyfox_analytics",
+    function="Tallyfox",
+    id_pattern=r"tf-[0-9]{7}",
+    invalid_ids=("tf-0000000",),
+    load_js="""\
+    window.tallyfox = window.tallyfox || { site: '{id}' };
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://collect.tallyfox-analytics.com/tf.js';
+    document.head.appendChild(s);""",
+    stop_js="""\
+    if (window.tallyfox) window.tallyfox.off = true;""",
+)
+
 CATALOGUE = {e.key: e for e in (
     GOOGLE_ANALYTICS, META_PIXEL, DOUBLECLICK, INTERCOM, LINKEDIN_INSIGHT, MICROSOFT_CLARITY,
-    HOTJAR, X_PIXEL, PINTEREST_TAG,
+    HOTJAR, X_PIXEL, PINTEREST_TAG, TALLYFOX_ANALYTICS,
 )}
 
 

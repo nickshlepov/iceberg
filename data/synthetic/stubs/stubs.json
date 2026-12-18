@@ -78,5 +78,9 @@
     "file": "empty.txt",
     "type": "text/plain",
     "headers": {"Set-Cookie": "_pinterest_ct_ua=0000; Domain=.pinterest.com; Path=/; Max-Age=31536000; SameSite=None; Secure"}
+  },
+  "collect.tallyfox-analytics.com": {
+    "file": "tallyfox.js",
+    "type": "application/javascript"
   }
 }

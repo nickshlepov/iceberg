@@ -104,8 +104,9 @@ def _buttons(controls, screen: int, indent: str) -> str:
 
 def _banner(spec: Spec) -> str:
     b = spec.banner
-    link = f'<a href="privacy.html">{_t(b.link_text)}</a>'
-    text = _t(b.text).replace("{link}", link)
+    text = _t(b.text)
+    if b.link_text:  # a banner without a notice link has none to put in
+        text = text.replace("{link}", f'<a href="privacy.html">{_t(b.link_text)}</a>')
     out = [
         '  <div id="consent-banner" class="banner" role="dialog" aria-label="Cookie choices" hidden>',
         '    <div id="banner-main">',
