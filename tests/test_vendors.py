@@ -61,14 +61,17 @@ VENDORS = {
     # Tallyfox Analytics: an invented vendor (dev-11 build sheet); script and
     # collection request on one host, no cookies, no storage.
     "tallyfox_analytics": {"hosts": {"collect.tallyfox-analytics.com"}, "cookies": set()},
+    # Pebblepath Insights: an invented vendor (dev-14 build sheet); script and
+    # beacon on one host, one first-party cookie for 400 days, no storage.
+    "pebblepath_insights": {"hosts": {"track.pebblepath-insights.com"}, "cookies": {("_pp_uid", FIRST, 400)}},
     "openstreetmap": {"hosts": {"www.openstreetmap.org"}, "cookies": set()},
     "vimeo": {"hosts": {"player.vimeo.com"}, "cookies": {("vuid", "player.vimeo.com", 730)}},
     "youtube_nocookie": {"hosts": {"www.youtube-nocookie.com"}, "cookies": set()},
 }
 # Invented vendors: no real company, so nothing true to quote in the reference
 # list. They are left out of the reference check, and must have no entry
-# (Nick, 18 Dec: dev-11 question 6).
-INVENTED = {"tallyfox_analytics"}
+# (Nick, 18 Dec: dev-11 question 6; Pebblepath: dev-14 build sheet).
+INVENTED = {"tallyfox_analytics", "pebblepath_insights"}
 # With cookies "none": the hosts still asked, and no cookie at all.
 NO_COOKIE_HOSTS = {
     "google_analytics": {"www.googletagmanager.com", "www.google-analytics.com"},
@@ -184,7 +187,7 @@ def test_listed_ids_have_the_right_shape(key):
     ("doubleclick", "DC-1234567"), ("intercom", "abcd1234"),
     ("linkedin_insight", "1234567"), ("microsoft_clarity", "abcdefghij"),
     ("hotjar", "1234567"), ("x_pixel", "o1abc"), ("pinterest_tag", "2612345678901"),
-    ("tallyfox_analytics", "tf-1234567"),
+    ("tallyfox_analytics", "tf-1234567"), ("pebblepath_insights", "pp-1234567"),
 ])
 def test_other_ids_are_refused(key, real_looking):
     with pytest.raises(ValueError, match="not one of the known invalid IDs"):

@@ -267,9 +267,27 @@ TALLYFOX_ANALYTICS = CatalogueEntry(
     if (window.tallyfox) window.tallyfox.off = true;""",
 )
 
+# An invented vendor (dev-14): one host for its script and its beacon, and one
+# first-party cookie.
+PEBBLEPATH_INSIGHTS = CatalogueEntry(
+    key="pebblepath_insights",
+    function="Pebblepath",
+    id_pattern=r"pp-[0-9]{7}",
+    invalid_ids=("pp-0000000",),
+    load_js="""\
+    window.pebblepath = window.pebblepath || { site: '{id}' };
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://track.pebblepath-insights.com/pp.js';
+    document.head.appendChild(s);""",
+    stop_js="""\
+    if (window.pebblepath) window.pebblepath.off = true;
+    document.cookie = '_pp_uid=; path=/; max-age=0';""",
+)
+
 CATALOGUE = {e.key: e for e in (
     GOOGLE_ANALYTICS, META_PIXEL, DOUBLECLICK, INTERCOM, LINKEDIN_INSIGHT, MICROSOFT_CLARITY,
-    HOTJAR, X_PIXEL, PINTEREST_TAG, TALLYFOX_ANALYTICS,
+    HOTJAR, X_PIXEL, PINTEREST_TAG, TALLYFOX_ANALYTICS, PEBBLEPATH_INSIGHTS,
 )}
 
 

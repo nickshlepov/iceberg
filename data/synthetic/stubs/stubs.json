@@ -82,5 +82,9 @@
   "collect.tallyfox-analytics.com": {
     "file": "tallyfox.js",
     "type": "application/javascript"
+  },
+  "track.pebblepath-insights.com": {
+    "file": "pebblepath.js",
+    "type": "application/javascript"
   }
 }
