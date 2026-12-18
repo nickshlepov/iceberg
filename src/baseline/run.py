@@ -123,8 +123,10 @@ def run_site(site_id: str) -> Path:
         record.update(outcome="harness_error", error=f"{type(e).__name__}: {e}")
     record["seconds"] = round(time.monotonic() - t0, 3)
 
-    # Microseconds in the name, and "x" mode: a log is never overwritten.
-    path = RUNS_DIR / site_id / f"{started.strftime('%Y-%m-%dT%H%M%S%fZ')}.json"
+    # Microseconds and a short random part in the name, so two runs in one
+    # clock tick (coarse on some systems) never share it; "x" mode: a log is
+    # never overwritten.
+    path = RUNS_DIR / site_id / f"{started.strftime('%Y-%m-%dT%H%M%S%fZ')}-{uuid.uuid4().hex[:4]}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "x", encoding="utf-8", newline="\n") as out:
         out.write(json.dumps(record, indent=2, ensure_ascii=False) + "\n")

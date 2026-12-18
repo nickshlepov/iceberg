@@ -9,6 +9,7 @@ import hashlib
 import json
 import re
 import socket
+from datetime import datetime, timezone
 
 import pytest
 
@@ -225,6 +226,21 @@ def test_one_run_per_site(isolated):
     assert _log(run.run_site("demo-02"))["outcome"] == "ok"
     with pytest.raises(run.AlreadyRun):
         run.run_site("demo-02")
+
+
+def test_two_runs_in_one_clock_tick_keep_both_logs(isolated, monkeypatch):
+    # The clock stands still, as it can between two fast runs on Windows: the
+    # second run must still get its own log, and the first must be kept.
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 18, 20, 40, 10, 847507, tzinfo=timezone.utc)
+    monkeypatch.setattr(run, "datetime", FixedClock)
+    isolated("demo-01", bundle(), digest="0" * 64)  # a failed run, so a second is allowed
+    first = run.run_site("demo-01")
+    second = run.run_site("demo-01")
+    assert second != first and first.exists() and second.exists()
+    assert _log(first)["outcome"] == _log(second)["outcome"] == "bundle_error"
 
 
 def test_broken_table_is_logged_as_table_error(isolated, monkeypatch, tmp_path):
