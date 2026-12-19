@@ -14,7 +14,9 @@ refusal or a cut-off answer is recorded as such (the SDK's own retries on
 network errors are the only retries). No refusal fallback to another model:
 that would mix model versions within an arm.
 
-The API key is read from .env (ANTHROPIC_API_KEY) and never printed or logged.
+The API key (ANTHROPIC_API_KEY) is read from the key file named by the
+environment variable ICEBERG_ENV_FILE, outside the project folder, and never
+printed or logged.
 """
 import argparse
 import base64
@@ -222,16 +224,43 @@ def _write(record: dict, path: Path, t0: float) -> Path:
     return path
 
 
-def make_client():
-    """An API client using ANTHROPIC_API_KEY from .env (never printed)."""
-    import anthropic
-    from dotenv import load_dotenv
+ENV_FILE_VAR = "ICEBERG_ENV_FILE"
 
-    load_dotenv(REPO / ".env")
-    key = os.environ.get("ANTHROPIC_API_KEY")
+
+def read_api_key() -> str:
+    """ANTHROPIC_API_KEY from the key file named by ICEBERG_ENV_FILE, kept outside
+    the project folder. No fallback to a .env anywhere, and the process
+    environment is neither read for the key nor written to, so the key in use
+    is always the one in that file. Messages name the variable only: never a
+    path or a value."""
+    from dotenv import dotenv_values
+
+    where = os.environ.get(ENV_FILE_VAR)
+    if not where:
+        sys.exit(f"{ENV_FILE_VAR} is not set. Set it to the full path of the key file (README, Setup).")
+    path = Path(where)
+    if not path.is_absolute():
+        # A relative path would resolve from the working folder, usually the project.
+        sys.exit(f"{ENV_FILE_VAR} must be a full path to the key file.")
+    # Case-blind: Windows treats C:\Iceberg and c:\iceberg as the same folder.
+    if path.resolve().as_posix().casefold().startswith(REPO.resolve().as_posix().casefold().rstrip("/") + "/"):
+        sys.exit(f"{ENV_FILE_VAR} points inside the project folder. Keep the key file outside it.")
+    if not path.is_file():
+        sys.exit(f"{ENV_FILE_VAR} is set, but there is no file at that path.")
+    try:
+        key = dotenv_values(path).get("ANTHROPIC_API_KEY")
+    except OSError:
+        sys.exit(f"The file named by {ENV_FILE_VAR} could not be read.")  # the OS error would show the path
     if not key:
-        sys.exit("ANTHROPIC_API_KEY not found in .env")
-    return anthropic.Anthropic(api_key=key)
+        sys.exit(f"ANTHROPIC_API_KEY not found or empty in the file named by {ENV_FILE_VAR}.")
+    return key
+
+
+def make_client():
+    """An API client using the key from read_api_key() (never printed)."""
+    import anthropic
+
+    return anthropic.Anthropic(api_key=read_api_key())
 
 
 def summarize(path: Path) -> None:

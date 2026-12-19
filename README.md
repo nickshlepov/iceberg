@@ -57,8 +57,12 @@ On macOS or Linux, activate with `source .venv/bin/activate`.
 
 The tests are offline and free (146 pass at the time of writing). A
 run of an arm calls the Anthropic API and costs money. It needs an
-API key in a local `.env` file, which is never committed (see
-`.env.example`). The steps are run as modules: `src.generator.build`,
+API key in a key file kept outside the project folder. In the terminal
+where you run paid commands, set the environment variable
+`ICEBERG_ENV_FILE` to that file's full path (a small helper script kept
+outside the project can do this). The file holds one line,
+`ANTHROPIC_API_KEY=...` (see `.env.example`). Without the variable,
+Arm A stops with a message. The steps are run as modules: `src.generator.build`,
 `src.capture.capture`, `src.bundle.bundle`, `src.arms.arm_a` and
 `src.scoring.score`.
 
