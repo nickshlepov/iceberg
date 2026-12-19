@@ -113,3 +113,16 @@ def test_unknown_type_is_refused(folders):
     keys_dir, runs_dir = folders
     with pytest.raises(SystemExit, match="R9"):
         run(keys_dir, "A", runs_dir=runs_dir, types=["R4", "R9"])
+
+
+def test_failed_site_left_out_of_subset_false_signal_rate():
+    # Decision Q8 in the subset view: demo-02 failed, so its decoy D1 (D2 is R3,
+    # outside the subset) is left out; the failed-runs count is printed too.
+    k2 = Key.model_validate(dict(copy.deepcopy(KEY), site_id="demo-02"))
+    ok = score_log(key(), log(FINDINGS), types=SUBSET)
+    failed = score_log(k2, {"arm": "A", "site_id": "demo-02", "outcome": "schema_failure", "findings": None},
+                       types=SUBSET)
+    form = render("A", [ok, failed], {"demo-01": key(), "demo-02": k2}, "keys/", [], types=SUBSET)
+    assert "types R4, R5, R6 only (subset view)" in form.splitlines()[0]
+    rate = next(line for line in form.splitlines() if line.startswith("False-signal rate:"))
+    assert rate == "False-signal rate: 1 of 1 decoys flagged = 1.00 (above the 20% limit); failed runs: 1"

@@ -12,7 +12,7 @@ import pytest
 
 from src.scoring.keys import Key, KeyError_, load_key
 from src.scoring.match import normalise_sentence, sentence_similarity, sentences_match, shorten_domain
-from src.scoring.score import prf, render, run, score_log, score_site
+from src.scoring.score import SiteScore, prf, render, run, score_log, score_site
 
 SENTENCE = "We may use the information we collect for other purposes that we choose."
 
@@ -267,3 +267,126 @@ def test_run_picks_latest_log_of_the_arm_and_lists_sites_without_runs(tmp_path):
     assert by_site["demo-01"].hits == ["P3"]  # the newest arm-A log, not arm B's
     assert by_site["demo-02"].status == "no run"
     assert any("demo-02: no run" in n for n in notes)
+
+
+# Decision Q8 (19 Dec): a failed run is left out of the false-signal rate, in
+# both the decoys flagged and the decoys total, like a site with no run. The
+# form prints the number of failed runs next to the rate. F1 is unchanged.
+
+def failed_log(site):
+    return {"arm": "A", "site_id": site, "outcome": "schema_failure", "findings": None}
+
+
+def rate_line(form):
+    return next(line for line in form.splitlines() if line.startswith("False-signal rate:"))
+
+
+def test_failed_run_is_left_out_of_the_false_signal_rate():
+    k2 = key(lambda r: r.update(site_id="demo-02"))
+    ok = score_log(key(), {"arm": "A", "site_id": "demo-01", "outcome": "ok",
+                           "findings": [f("R4", {"kind": "cookie", "name": "sessionid"})]})  # flags decoy D1
+    failed = score_log(k2, failed_log("demo-02"))
+    form = render("A", [ok, failed], {"demo-01": key(), "demo-02": k2}, "keys/", [])
+    assert rate_line(form) == "False-signal rate: 1 of 2 decoys flagged = 0.50 (above the 20% limit); failed runs: 1"
+    # F1 as before: the failed site's 3 planted issues are still misses.
+    assert "TP 0, FP 1, FN 6" in form and "F1 without failed sites" in form
+
+
+def test_no_failed_runs_prints_zero():
+    s = score_log(key(), {"arm": "A", "site_id": "demo-01", "outcome": "ok", "findings": []})
+    form = render("A", [s], {"demo-01": key()}, "keys/", [])
+    assert rate_line(form) == "False-signal rate: 0 of 2 decoys flagged = 0.00 (within the 20% limit); failed runs: 0"
+
+
+def test_rate_is_na_when_every_site_failed_or_had_no_run():
+    k2 = key(lambda r: r.update(site_id="demo-02"))
+    failed = score_log(key(), failed_log("demo-01"))
+    no_run = SiteScore(site_id="demo-02", status="no run", decoys_total=2)
+    form = render("A", [failed, no_run], {"demo-01": key(), "demo-02": k2}, "keys/", [])
+    assert rate_line(form) == "False-signal rate: 0 of 0 decoys flagged = n/a; failed runs: 1"
+
+
+# Clean-control key (Q7): no planted issues, one decoy of each type R1 to R7.
+# R4 and R5 share one decoy; R6 appears once, because every R6 location matches.
+CLEAN_SENTENCE = "Volunteers' first names are shown on the rota board in the community hall."
+CLEAN_CLAIM = "The booking page sets no cookies before you choose."
+CLEAN_KEY = {
+    "site_id": "demo-clean",
+    "key_version": "demo-clean@test",
+    "written": "2026-12-19",
+    "issues": [],
+    "decoys": [
+        {"id": "C1", "issue_types": ["R1"], "location": {"element": "retention"}},
+        {"id": "C2", "issue_types": ["R2"], "location": {"sentence": CLEAN_SENTENCE}},
+        {"id": "C3", "issue_types": ["R3"], "location": {"domain": "maps.example-tiles.org"}},
+        {"id": "C4", "issue_types": ["R4", "R5"], "location": {"kind": "cookie", "name": "hall_lang"}},
+        {"id": "C5", "issue_types": ["R6"], "location": "consent_banner"},
+        {"id": "C6", "issue_types": ["R7"], "location": {"sentence": CLEAN_CLAIM, "kind": "cookie", "name": "booking_sid"}},
+    ],
+}
+# One finding per type, each on a decoy: type -> (finding, decoy it should flag).
+CLEAN_FINDINGS = {
+    "R1": (f("R1", {"element": "retention"}), "C1"),
+    "R2": (f("R2", {"sentence": CLEAN_SENTENCE}), "C2"),
+    "R3": (f("R3", {"domain": "www.example-tiles.org"}), "C3"),
+    "R4": (f("R4", {"kind": "cookie", "name": "hall_lang"}), "C4"),
+    "R5": (f("R5", {"kind": "cookie", "name": "hall_lang"}), "C4"),
+    "R6": (f("R6", "consent_banner"), "C5"),
+    "R7": (f("R7", {"sentence": CLEAN_CLAIM, "kind": "cookie", "name": "booking_sid"}), "C6"),
+}
+
+
+def clean_key(site_id="demo-clean"):
+    return Key.model_validate(dict(copy.deepcopy(CLEAN_KEY), site_id=site_id))
+
+
+def clean_ok_log(site_id="demo-clean"):
+    return {"arm": "A", "site_id": site_id, "outcome": "ok",
+            "findings": [finding for finding, _ in CLEAN_FINDINGS.values()]}
+
+
+def test_clean_control_key_loads(tmp_path):
+    (tmp_path / "demo-clean.json").write_text(json.dumps(CLEAN_KEY), encoding="utf-8")
+    k = load_key(tmp_path, "demo-clean")
+    assert k.issues == [] and [d.id for d in k.decoys] == ["C1", "C2", "C3", "C4", "C5", "C6"]
+
+
+@pytest.mark.parametrize("issue_type", sorted(CLEAN_FINDINGS))
+def test_clean_control_finding_on_a_decoy_is_a_false_alarm(issue_type):
+    finding, decoy = CLEAN_FINDINGS[issue_type]
+    s = score_site(clean_key(), [finding])
+    assert totals(s) == (0, 1, 0) and s.decoys_flagged == {decoy}
+
+
+def test_clean_control_near_miss_flags_no_decoy():
+    s = score_site(clean_key(), [f("R1", {"element": "contact"})])  # another element: no decoy
+    assert totals(s) == (0, 1, 0) and s.decoys_flagged == set()
+
+
+def test_clean_control_alone_precision_zero_recall_and_f1_na():
+    s = score_log(clean_key(), clean_ok_log())
+    # R4 and R5 on the same cookie are different types, so both count: 7 false alarms, 6 decoys.
+    assert totals(s) == (0, 7, 0) and len(s.decoys_flagged) == 6
+    assert prf(0, 7, 0) == (0.0, None, None)  # TP + FN = 0: nothing to divide for recall
+    form = render("A", [s], {"demo-clean": clean_key()}, "keys/", [])
+    assert "precision 0.00, recall n/a, F1 n/a (pooled, strict; TP 0, FP 7, FN 0)" in form
+    assert rate_line(form) == "False-signal rate: 6 of 6 decoys flagged = 1.00 (above the 20% limit); failed runs: 0"
+
+
+def test_clean_control_run_with_no_findings_is_perfect():
+    s = score_log(clean_key(), {"arm": "A", "site_id": "demo-clean", "outcome": "ok", "findings": []})
+    assert totals(s) == (0, 0, 0) and s.decoys_flagged == set()
+    form = render("A", [s], {"demo-clean": clean_key()}, "keys/", [])
+    # Nothing found and nothing to find: every ratio has a zero denominator.
+    assert "precision n/a, recall n/a, F1 n/a (pooled, strict; TP 0, FP 0, FN 0)" in form
+    assert rate_line(form) == "False-signal rate: 0 of 6 decoys flagged = 0.00 (within the 20% limit); failed runs: 0"
+
+
+def test_clean_control_failed_run_left_out_of_rate():
+    ok = score_log(clean_key(), clean_ok_log())
+    failed = score_log(clean_key("demo-clean-2"), failed_log("demo-clean-2"))
+    keys = {"demo-clean": clean_key(), "demo-clean-2": clean_key("demo-clean-2")}
+    form = render("A", [ok, failed], keys, "keys/", [])
+    assert rate_line(form) == "False-signal rate: 6 of 6 decoys flagged = 1.00 (above the 20% limit); failed runs: 1"
+    # No planted issues, so the failed clean site adds no misses.
+    assert "TP 0, FP 7, FN 0" in form and "F1 without failed sites" in form

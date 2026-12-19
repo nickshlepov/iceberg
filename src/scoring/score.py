@@ -21,6 +21,7 @@ Rules (plan "Scoring", decisions of 14 December):
   location) count once; a false alarm on a decoy also counts toward
   "decoys flagged" (distinct decoys);
 - a failed run is listed as failed and its planted issues count as misses;
+  it is left out of the false-signal rate (decision Q8, 19 December);
 - pooled precision, recall and F1 over all scored sites.
 
 --types (baseline spec, section 9): only the listed issue types count.
@@ -244,8 +245,13 @@ def render(arm: str, scores: list[SiteScore], keys: dict, keys_folder, notes: li
     scored = [s for s in scores if s.status != "no run"]
     total_cost = sum(_get(s.log, "cost", "usd") or 0 for s in scores)
     total_secs = sum((s.log or {}).get("seconds") or 0 for s in scores)
-    flagged = sum(len(s.decoys_flagged) for s in scored)
-    decoys = sum(s.decoys_total for s in scored)
+    # Decision Q8: failed runs are left out of the false-signal rate, top and
+    # bottom, like sites with no run; their unflagged decoys would otherwise make
+    # the rate look better. The same `failed` list feeds the "Failed runs" note.
+    failed = [s for s in scores if s.failed]
+    rated = [s for s in scored if not s.failed]
+    flagged = sum(len(s.decoys_flagged) for s in rated)
+    decoys = sum(s.decoys_total for s in rated)
     rate = flagged / decoys if decoys else None
     to = {k: sum(s.type_only[k] for s in scored) for k in ("tp", "fp", "fn")}
     tp_, tr_, tf_ = prf(to["tp"], to["fp"], to["fn"])
@@ -254,11 +260,11 @@ def render(arm: str, scores: list[SiteScore], keys: dict, keys_folder, notes: li
         f"Totals: precision {_fmt(p)}, recall {_fmt(r)}, F1 {_fmt(f1)} (pooled, strict; TP {tp}, FP {fp}, FN {fn})"
         f" · cost ${total_cost:.4f} · time {total_secs:.1f} s",
         f"False-signal rate: {flagged} of {decoys} decoys flagged = {_fmt(rate)}"
-        + ("" if rate is None else (" (above the 20% limit)" if rate > FALSE_SIGNAL_LIMIT else " (within the 20% limit)")),
+        + ("" if rate is None else (" (above the 20% limit)" if rate > FALSE_SIGNAL_LIMIT else " (within the 20% limit)"))
+        + f"; failed runs: {len(failed)}",
         f"Type-only score (alongside, not the main result): precision {_fmt(tp_)}, recall {_fmt(tr_)}, F1 {_fmt(tf_)}",
     ]
 
-    failed = [s for s in scores if s.failed]
     if failed:
         ok = [s for s in scored if not s.failed]
         _, (_, _, f1_ok) = pooled(ok)
