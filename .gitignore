@@ -33,3 +33,6 @@ Thumbs.db
 # Answer keys: never public, wherever they end up
 *answer*key*
 *Answer*key*
+
+# R history files
+.Rhistory
