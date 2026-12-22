@@ -269,6 +269,33 @@ def test_run_picks_latest_log_of_the_arm_and_lists_sites_without_runs(tmp_path):
     assert any("demo-02: no run" in n for n in notes)
 
 
+# Nick, 22 Dec: runs under different rubric versions never go into one table
+# by default; an explicit option allows it (for the old v0.1 logs).
+
+def _two_rubric_versions(tmp_path):
+    keys_dir, runs_dir = tmp_path / "keys", tmp_path / "runs"
+    keys_dir.mkdir()
+    for site, version in (("demo-01", "rubric@v0.1"), ("demo-02", "rubric@v0.2")):
+        (keys_dir / f"{site}.json").write_text(json.dumps(dict(KEY, site_id=site)), encoding="utf-8")
+        (runs_dir / site).mkdir(parents=True)
+        log = {"arm": "A", "site_id": site, "outcome": "ok", "findings": [], "rubric": {"version": version}}
+        (runs_dir / site / "2026-12-22T100000Z.json").write_text(json.dumps(log), encoding="utf-8")
+    return keys_dir, runs_dir
+
+
+def test_mixed_rubric_versions_are_refused(tmp_path):
+    keys_dir, runs_dir = _two_rubric_versions(tmp_path)
+    with pytest.raises(SystemExit, match="different rubric versions"):
+        run(keys_dir, "A", runs_dir=runs_dir)
+
+
+def test_mixed_rubric_versions_allowed_with_the_option(tmp_path):
+    keys_dir, runs_dir = _two_rubric_versions(tmp_path)
+    scores, _, notes = run(keys_dir, "A", runs_dir=runs_dir, allow_mixed_rubrics=True)
+    assert len(scores) == 2
+    assert any("rubric@v0.1" in n and "rubric@v0.2" in n for n in notes)
+
+
 # Decision Q8 (19 Dec): a failed run is left out of the false-signal rate, in
 # both the decoys flagged and the decoys total, like a site with no run. The
 # form prints the number of failed runs next to the rate. F1 is unchanged.

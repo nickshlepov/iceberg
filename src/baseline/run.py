@@ -10,8 +10,9 @@ runs/arms/<site>/<UTC time>.json with arm "baseline", next to the arms'
 logs, so the shared scorer reads it unchanged:
     python -m src.scoring.score --keys <folder> --arm baseline --types R4 R5 R6
 
-One run per site (spec 10, decision 7A): a site that already has a baseline
-log with outcome "ok" is refused. A failed run may be run again.
+One run per site (spec 10, decision 7A) and rubric version (Nick, 22 Dec): a
+site that already has a baseline log with outcome "ok" under the current
+rubric version is refused. A failed run may be run again.
 """
 import argparse
 import hashlib
@@ -27,13 +28,12 @@ from src.baseline.rules import find_all
 from src.baseline.table import TABLE_FILE, TABLE_VERSION, TableError, load_table, sha256_file
 from src.bundle.bundle import BUNDLES_DIR
 from src.capture.capture import REPO
+from src.rubric import RUBRIC_FILE, RUBRIC_VERSION  # the one rubric all arms read
 
 ARM = "baseline"
 RUNS_DIR = REPO / "runs" / "arms"
 SPEC_FILE = REPO / "plan" / "baseline-spec-v1.md"
 SPEC_VERSION = "baseline-spec@v1"
-RUBRIC_FILE = REPO / "prompts" / "rubric_v0.1.md"
-RUBRIC_VERSION = "rubric@v0.1"
 
 
 class BundleMismatch(Exception):
@@ -57,14 +57,16 @@ def load_bundle(site_id: str) -> tuple[dict, str]:
 
 
 def already_run(site_id: str) -> Path | None:
-    """An existing baseline log with outcome "ok" for this site, if any. Reads
-    only the arm and outcome fields."""
+    """An existing baseline log with outcome "ok" under the current rubric
+    version for this site, if any. Reads only the arm, outcome and rubric
+    version fields."""
     for path in sorted((RUNS_DIR / site_id).glob("*.json")):
         try:
             log = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
-        if log.get("arm") == ARM and log.get("outcome") == "ok":
+        same_rubric = (log.get("rubric") or {}).get("version") == RUBRIC_VERSION
+        if log.get("arm") == ARM and log.get("outcome") == "ok" and same_rubric:
             return path
     return None
 
@@ -81,7 +83,8 @@ def run_site(site_id: str) -> Path:
     Raises AlreadyRun, before writing anything, if the site was done."""
     done = already_run(site_id)
     if done:
-        raise AlreadyRun(f"{site_id}: already has a baseline run ({done.name}); one run per site")
+        raise AlreadyRun(f"{site_id}: already has a baseline run with {RUBRIC_VERSION} ({done.name}); "
+                         "one run per site and rubric version")
 
     started = datetime.now(timezone.utc)
     t0 = time.monotonic()

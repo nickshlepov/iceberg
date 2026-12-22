@@ -313,8 +313,10 @@ def check_types(arm: str, types) -> None:
         sys.exit("The baseline is scored only on R4, R5 and R6 (baseline spec 9): add --types R4 R5 R6")
 
 
-def run(keys_folder: Path, arm: str, sites=None, run_files=None, runs_dir: Path = RUNS_DIR, types=None):
-    """Score and return (scores, keys, notes). types: only these issue types count."""
+def run(keys_folder: Path, arm: str, sites=None, run_files=None, runs_dir: Path = RUNS_DIR, types=None,
+        allow_mixed_rubrics=False):
+    """Score and return (scores, keys, notes). types: only these issue types count.
+    Runs under different rubric versions are refused unless allow_mixed_rubrics."""
     check_types(arm, types)
     keys_folder = Path(keys_folder)
     if not keys_folder.is_dir():
@@ -350,6 +352,14 @@ def run(keys_folder: Path, arm: str, sites=None, run_files=None, runs_dir: Path 
             notes.append(f"{site}: no run of arm {arm}; left out of the totals, which are incomplete")
             continue
         scores.append(score_log(key, log, types))
+
+    # Nick, 22 Dec: one table, one rubric version, unless explicitly allowed.
+    versions = sorted({str(_get(s.log, "rubric", "version")) for s in scores if s.log})
+    if len(versions) > 1:
+        if not allow_mixed_rubrics:
+            sys.exit(f"Refused: these runs use different rubric versions ({', '.join(versions)}); "
+                     "score them separately, or add --allow-mixed-rubrics.")
+        notes.insert(0, f"Mixed rubric versions in one table: {', '.join(versions)}")
     return scores, keys, notes
 
 
@@ -362,9 +372,12 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path, help="file to save the form to (default runs/scores/<arm>/<time>.md)")
     parser.add_argument("--details", action="store_true", help="add the per-finding table to the saved file only")
     parser.add_argument("--types", nargs="+", help="score only these issue types, e.g. R4 R5 R6 (subset view)")
+    parser.add_argument("--allow-mixed-rubrics", action="store_true",
+                        help="score runs made under different rubric versions in one table (old v0.1 logs)")
     args = parser.parse_args()
 
-    scores, keys, notes = run(args.keys, args.arm, args.sites, args.runs, types=args.types)
+    scores, keys, notes = run(args.keys, args.arm, args.sites, args.runs, types=args.types,
+                              allow_mixed_rubrics=args.allow_mixed_rubrics)
     if not scores:
         sys.exit("Nothing to score.\n" + "\n".join(notes))
     form = render(args.arm, scores, keys, args.keys, list(notes), types=args.types)

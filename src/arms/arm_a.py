@@ -32,6 +32,7 @@ from pathlib import Path
 from src.arms.findings import SCHEMA, SCHEMA_VERSION, SchemaFailure, validate
 from src.bundle.bundle import BUNDLES_DIR
 from src.capture.capture import REPO
+from src.rubric import RUBRIC_FILE, RUBRIC_VERSION  # the one rubric all arms read
 
 ARM = "A"
 MODEL = "claude-sonnet-5-5"  # pinned 13 December (plan: "Pinned so far")
@@ -39,8 +40,6 @@ EFFORT = "high"  # set explicitly; recorded in every log
 MAX_TOKENS = 64_000  # thinking counts toward it; the prompt states this limit
 PROMPT_FILE = REPO / "prompts" / "arm_a_v0.1.md"
 PROMPT_VERSION = "arm_a@v0.1"
-RUBRIC_FILE = REPO / "prompts" / "rubric_v0.1.md"
-RUBRIC_VERSION = "rubric@v0.1"
 RUNS_DIR = REPO / "runs" / "arms"
 
 PRICING = {

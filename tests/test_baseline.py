@@ -228,6 +228,20 @@ def test_one_run_per_site(isolated):
         run.run_site("demo-02")
 
 
+def test_one_run_per_site_and_rubric_version(isolated):
+    # Nick, 22 Dec: an ok run under an older rubric does not block a run under
+    # the current one; an ok run under the current rubric still does.
+    isolated("demo-03", bundle())
+    old = {"arm": "baseline", "site_id": "demo-03", "outcome": "ok", "findings": [],
+           "rubric": {"version": "rubric@v0.1", "sha256": "0" * 64}}
+    (run.RUNS_DIR / "demo-03").mkdir(parents=True)
+    (run.RUNS_DIR / "demo-03" / "2026-12-18T000000Z.json").write_text(json.dumps(old), encoding="utf-8")
+    log = _log(run.run_site("demo-03"))  # allowed: the earlier ok run used another rubric
+    assert log["outcome"] == "ok" and log["rubric"]["version"] == run.RUBRIC_VERSION
+    with pytest.raises(run.AlreadyRun):
+        run.run_site("demo-03")
+
+
 def test_two_runs_in_one_clock_tick_keep_both_logs(isolated, monkeypatch):
     # The clock stands still, as it can between two fast runs on Windows: the
     # second run must still get its own log, and the first must be kept.

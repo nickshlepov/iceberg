@@ -7,7 +7,7 @@ label). Decisions of 18 December are marked (2A, 3A, 4A, 5A).
 """
 from src.baseline.table import Table
 
-# Copied exactly from prompts/rubric_v0.1.md, lines 68 to 72, never extended.
+# Copied exactly from the rubric's R6 word lists (the same in v0.1 and v0.2), never extended.
 # tests/test_baseline.py parses them out of the rubric and compares.
 ACCEPT = ["Accept", "Accept all", "Allow all", "Agree", "I agree", "OK",
           "Got it", "Accepter", "Tout accepter", "J'accepte"]
