@@ -84,6 +84,9 @@ the request did not name; or take a hard-to-undo step (delete, push, send).
 - `src/scoring/` — scores arm runs against answer keys kept outside the
   repository: `python -m src.scoring.score --keys <folder> --arm A`
   (Nick runs it on real keys; tests use made-up keys only)
+- `src/checker/` — checks a writer's test-site packages, codes only on
+  screen: `python -m src.checker.check "<package folder>"`
+  (Nick runs it on real packages; tests use made-up packages only)
 - `tests/` — `python -m pytest tests/ -v` (never calls the API)
 - `runs/` — outputs; `runs/captures/`, `runs/bundles/`, `runs/arms/`,
   `runs/generated/`, `runs/reports/`, `runs/scores/` and `runs/municipal/`

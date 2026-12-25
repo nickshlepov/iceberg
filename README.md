@@ -55,7 +55,7 @@ python -m pytest tests/ -q
 
 On macOS or Linux, activate with `source .venv/bin/activate`.
 
-The tests are offline and free (271 passed on 25 December 2026). A
+The tests are offline and free (456 passed on 25 December 2026). A
 run of an arm calls the Anthropic API and costs money. It needs an
 API key in a key file kept outside the project folder. In the terminal
 where you run paid commands, set the environment variable
