@@ -1,15 +1,15 @@
 """The one rubric every arm and the baseline read (Nick, 22 Dec 2026: writers,
-keys, arms and readers all use the same rubric version; research log, 17 Dec:
-v0.2 from the pilot). Change the file name here, and only here.
+keys, arms and readers all use the same rubric version; v0.3 since 25 Dec 2026).
+Change the file name here, and only here.
 
-The version label is read from the file's own first line ("# Rubric v0.2"
-gives "rubric@v0.2"), so the label in a run log can never name a different
+The version label is read from the file's own first line ("# Rubric v0.3"
+gives "rubric@v0.3"), so the label in a run log can never name a different
 file from the one that was read.
 """
 import re
 from pathlib import Path
 
-RUBRIC_FILE = Path(__file__).resolve().parents[1] / "prompts" / "rubric_v0.2.md"
+RUBRIC_FILE = Path(__file__).resolve().parents[1] / "prompts" / "rubric_v0.3.md"
 
 
 def version_of(path: Path) -> str:

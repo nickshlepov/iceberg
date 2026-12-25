@@ -74,8 +74,8 @@ the request did not name; or take a hard-to-undo step (delete, push, send).
 - `src/generator/` — builds a site and its clickpath from a spec:
   `python -m src.generator.build data/synthetic/specs/dev-01.json [--out DIR]`;
   check against the expected file: `python -m src.generator.check <spec>`
-- `prompts/` — versioned prompts: the shared rubric (`rubric_v0.1.md`) and
-  each arm's system prompt.
+- `prompts/` — versioned prompts: the shared rubric (`rubric_vX.Y.md`; the
+  current one is set in `src/rubric.py`) and each arm's system prompt.
 - `src/arms/` — the arms and the shared finding schema:
   `python -m src.arms.arm_a dev-01` (paid API call; key file named by 
    ICEBERG_ENV_FILE, set only in the terminal for paid runs)
