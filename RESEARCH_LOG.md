@@ -1163,3 +1163,23 @@ Run by Nick in his own terminal under the rules above: dev-03 alone first (an en
 - **Version check.** A new reader read plan v0.3 and the log template against the frozen brief and checker specification: 23 points, one of them blocking (the plan still allowed any change until the freeze, even after the pretest). All were fixed; the fixes were not read again.
 - **Not checked.** Single findings and misses were not read. With one run per site, the size of the difference between the two models is uncertain. The simulation rests on assumed numbers of planted problems.
 - **Next.** The engineer brings the protocol, the README and CLAUDE.md in line with plan v0.3. Then arm B.
+
+### 2026-12-26, 12:31 — Access test: the research chat cannot open the engineer's private folder
+
+- **Why.** Notes about pretest and test sites will be kept in `runs/engineer-private/`. The research partner must not be able to read them before the test results are final. The researcher asked for a technical barrier, not only a promise.
+- **Test (researcher, 12:29).** The research partner tried to open the folder without asking for access. The files and their contents stayed hidden. The answer was: "this directory is not connected to this session, so file entries and contents are hidden".
+- **What stays visible.** Names of subfolders can be seen from outside; there were none. Notes are therefore saved as files directly in the folder, and any subfolder gets a plain name such as `pre-07`.
+- **What the barrier is.** The chat is connected to one folder of the project, the reports folder, read-only. Any other folder needs the researcher's approval on his screen. Shortly before the test he asked the research partner to request access to the private folder; it did not send the request, because plan v0.3 excludes it.
+- **Limits.** This shows the state at one moment and is not absolute proof. Only the folder was tried, not a file in it. No pretest or test site existed yet.
+- **Next.** The same test is repeated when the pretest starts and when it ends.
+
+### 2026-12-26, 12:58 — Documents brought in line with plan v0.3; protocol version 1.2
+
+- **What changed.** The protocol (now 1.2), the README, CLAUDE.md and the README of the synthetic data describe the pretest, the private logs and an arm C that is built only if the pretest calls for it. No code changed.
+- **Three rules made exact.** A new rubric or model version is possible only on development sites and only before the pretest. Answer keys and the other private files of pretest and test sites stay closed to every Claude model until the test results are final. Before any work on arm C, all pretest material, including the engineer's own notes, is moved out of the project.
+- **Found by the engineer.** The research partner's task text left four contradictions with the plan, and its corrections left three more. All were small, and all were fixed before the commit.
+- **When the brief was made harder.** Results of 21 and 22 December led to it, not only the one of 22 December that plan v0.3 names.
+- **Known gaps, for the arm B task.** The scorer takes only one run per site and shows two decimals, so a mean of 0.951 would look like 0.95 and point to the wrong decision on arm C. It has to average three runs and show more decimals before the pretest. The run logs call the new kind of site "unknown"; scores are not affected.
+- **Checks.** The engineer sent a made-up site called `pre-07` through every existing step, from the generator to the checker; all of them accept the name. The 461 offline tests passed before the last wording changes.
+- **Not checked.** Arm B does not exist yet, so nothing was tried with it.
+- **Next.** Arm B: the engineer's plan, the build, one paid test site, the 19 development sites, then the pilot checks on dev-10 to dev-14. The pretest starts only after that.

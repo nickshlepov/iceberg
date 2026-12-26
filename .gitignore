@@ -14,6 +14,7 @@ runs/arms/
 runs/reports/
 runs/generated/
 runs/scores/
+runs/engineer-private
 
 # Third-party data (downloaded, not redistributed)
 data/opp115/raw/

@@ -6,19 +6,21 @@ Applied AI research: do AI models from two companies, working
 together, judge a website's privacy practices better than either of
 them alone?
 
-**Status:** research plan v0.2, work in progress. No results yet.
-Built so far: a generator for fictional test sites with planted
-issues, an offline capture step, a deterministic strict scorer, a
-rule-based baseline, a checker for test-site packages, and the first
-single agent (Arm A), run on 19 fictional development sites. Next: the
-other arms, a held-out test set, then a pre-registered sample of
-Ontario municipal websites. Only fictional organisations have been
-assessed so far.
+**Status:** work in progress; the current research plan is in `plan/`.
+No results yet. Built so far: a generator for fictional test sites
+with planted issues, an offline capture step, a deterministic strict
+scorer, a rule-based baseline, a checker for test-site packages, and
+the first single agent (Arm A), run on 19 fictional development sites.
+Next: the second single agent (Arm B), a pretest that decides whether
+the collaboration (Arm C) is built, a held-out test set, then a
+pre-registered sample of Ontario municipal websites. Only fictional
+organisations have been assessed so far.
 
 ## Approach
 - Three arms: one Anthropic agent (A), one OpenAI agent (B), and their
   collaboration (C: judgment, challenge, decision, in both
-  directions); plus a rule-based reference baseline.
+  directions, built only if a pretest shows that it has room to do
+  better); plus a rule-based reference baseline.
 - Data: fictional test sites with planted issues, the OPP-115 corpus,
   and a random sample of Ontario municipal websites, with the
   sampling method fixed before the first sample is drawn.

@@ -91,19 +91,30 @@ the request did not name; or take a hard-to-undo step (delete, push, send).
   (Nick runs it on real packages; tests use made-up packages only)
 - `tests/` — `python -m pytest tests/ -v` (never calls the API)
 - `runs/` — outputs; `runs/captures/`, `runs/bundles/`, `runs/arms/`,
-  `runs/generated/`, `runs/reports/`, `runs/scores/` and `runs/municipal/`
-  are not committed.
+  `runs/generated/`, `runs/reports/`, `runs/scores/`, `runs/municipal/` and
+  `runs/engineer-private/` are not committed.
 - `RESEARCH_LOG.md` — dated log, append-only.
 
 ## Rules that must never be broken
 - Nothing in a synthetic site may hint at its planted issues (no comments,
   names or text mentioning issue types, "planted", answer keys).
 - Answer keys never go in this repository.
-- Held-out test sites never go in `data/synthetic/`.
+- Pretest and test sites never go in `data/synthetic/`.
 - Until the freeze (plan: "Freeze (v1.0)"), never open, read or list any
   test-set material: test specs, answer keys, drafts or reviewer notes on
   either, generated test sites, and their captures or bundles. The same goes
   for any private folder outside the repository, even when given its path.
+- Pretest sites are the one exception to the rule above. In a session that
+  Nick opens for this purpose only, you may read the spec of a pretest site
+  (`pre-01` to `pre-10`), build it, capture it and make its bundle. Never its
+  answer key, design table, writer's log, reader's reply or checker file. Do
+  not judge or mention its privacy content; say only whether it can be built.
+  Never write anything about a pretest or test site into `runs/reports/`, a
+  committed file, or a memory or notes file of your own. Such notes go to
+  `runs/engineer-private/` only.
+- The answer keys, design tables, writer's logs, reader's replies, checker
+  files and private logs of pretest and test sites stay closed to you until
+  the test results are final.
 - Tracking IDs in synthetic sites are always invalid values.
 - Any change to `data/synthetic/stubs/` means re-capturing every site.
 - Secrets: the API key lives only in the key file outside the project, 
