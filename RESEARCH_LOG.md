@@ -1147,3 +1147,19 @@ Run by Nick in his own terminal under the rules above: dev-03 alone first (an en
 - **Checks.** 461 offline tests pass, 5 of them new; all 92 old run logs are unchanged, and the researcher has a copy outside the project.
 - **Not checked.** Anything that needs a real call to Sonnet 5.6. The two new kinds of answer were tested with made-up answers only.
 - **Next.** The paid rerun of arm A on the 19 development sites, in batches of 5 and 14 sites, each with its own approval and ceiling. Expected cost about US$1.20.
+
+### 2026-12-26, 12:20 — Arm A with Claude Sonnet 5.6: F1 0.98; research plan v0.3 with a pretest approved
+
+- **Correction.** The headings of the two entries before this one (10:10 and 10:40) are a few minutes later than their commits. Nothing else in them changes.
+- **Runs.** Arm A was run once on each of the 19 development sites with Sonnet 5.6, in two approved paid batches (5 and 14 sites, ceilings US$3.50 and US$10.00). All 19 ok, no failed run, no repeat. Cost US$1.4325, 368.8 s. Rubric v0.3 and all other settings as before. The researcher confirmed that the score table shows only Sonnet 5.6.
+- **Result (pooled, strict):** TP 76, FP 1, FN 2; precision 0.99, recall 0.97, F1 0.98; 0 of 123 decoys flagged.
+- **Beside the earlier result, not mixed with it:** Sonnet 5.5 had TP 67, FP 0, FN 11, F1 0.92, US$1.1945. The new model costs about 20% more per pass at the same price per token.
+- **What it means.** The ten harder sites (dev-10 to dev-19) also give F1 0.98, so the development sites are not hard for this model. H1 needs a lead of 0.05, and from 0.98 a perfect arm C could gain only 0.02.
+- **Decision (researcher).** Arm C is not built before it is clear that it has room to win. A pretest is added between the development sites and the test set: 10 new sites, written, read and checked in the same way as the test sites. The better F1 of arms A and B decides. Above 0.95 arm C is not built; at 0.95 or below it is. The researcher first raised the point, asked for a sample large enough that the decision does not look rushed, and chose 10 sites instead of 5 after a simulation.
+- **If arm C is not built.** H1, H2 and H0 are reported as not tested. The question becomes how well one agent judges, whether it beats a simple rule script, and whether the two companies' models agree. The 30 test sites stay.
+- **When this was decided.** After the result above, before arm B was built and before any pretest or test site was written. Nothing may be changed because of a pretest result, except whether arm C is built. The brief stays frozen at v0.9.
+- **Plan v0.3 approved (researcher).** It replaces v0.2 of this morning, which stays in Git. The differences are in its section "Changes since v0.2".
+- **Private logs.** The researcher keeps one log for the pretest and one for the test set outside the project, with the same block for every attempt at a site. Each is sealed with a fingerprint in this log when it is closed, and opened after the test results are final. The research partner sees only the total scores of the pretest, the costs and the decision. On 26 December the research chat was connected to one folder of the project, read-only (the reports folder).
+- **Version check.** A new reader read plan v0.3 and the log template against the frozen brief and checker specification: 23 points, one of them blocking (the plan still allowed any change until the freeze, even after the pretest). All were fixed; the fixes were not read again.
+- **Not checked.** Single findings and misses were not read. With one run per site, the size of the difference between the two models is uncertain. The simulation rests on assumed numbers of planted problems.
+- **Next.** The engineer brings the protocol, the README and CLAUDE.md in line with plan v0.3. Then arm B.

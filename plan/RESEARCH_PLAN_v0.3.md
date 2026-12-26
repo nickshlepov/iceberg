@@ -1,4 +1,4 @@
-# ICEBERG Research Plan v0.2 — Privacy Agency v0
+# ICEBERG Research Plan v0.3 — Privacy Agency v0
 
 2026-12-26 · Nick Shlepov · first version (v0.1) 2026-12-10
 
@@ -6,7 +6,7 @@ ICEBERG v0 asks one question: **do AI models from two companies, working togethe
 
 Scope is deliberately small: the Privacy Agency only. The Constitution, the Architecture and the public-awareness work stay in the background and do not block this plan. The Constitution and Architecture are reviewed but unapproved drafts: where they conflict with this plan, the question is decided on its merits and the decision recorded.
 
-**Status:** working draft v0.2, written before any test site exists and before any test result. It becomes v1.0 and is frozen together with arms A, B and C, around 31 January 2027 (see Version and change control). Items marked *(proposed)* are not yet decided. The section "Changes since v0.1" lists what is different.
+**Status:** v0.3, approved by Nick on 26 December 2026 as the working plan, before any pretest or test site exists. It adds a pretest that decides whether arm C is built. It replaces v0.2, approved the same day. It becomes v1.0 and is frozen together with all arms that are built, before the engineer sees any test site (see Version and change control). The sections "Changes since v0.2" and "Changes since v0.1" list what is different.
 
 ## Architecture and flow
 
@@ -36,7 +36,7 @@ flowchart TD
     P --> R["Report<br/>totals only, nobody named"]
 ```
 
-Dotted arrows: arm C also looks at the evidence. For H2, a script also adds up the findings of arms A and B into one merged list, which is not shown here. The report covers all sampled real websites; a person checks 20% of them.
+Dotted arrows: arm C also looks at the evidence. For H2, a script also adds up the findings of arms A and B into one merged list, which is not shown here. Arm C is built only if the pretest calls for it (see The pretest). The report covers all sampled real websites; a person checks 20% of them.
 
 **From judgment to decision**
 
@@ -52,17 +52,17 @@ Every test site goes through both versions, and arm C's score is the average of 
 
 **Why this shape.** The challenger is **independent but not blind**: it makes up its own mind from the evidence, but it has seen the other model's findings. That is deliberate. Two blind checks would be two unrelated opinions, not a challenge, and an arbiter from one of the two companies would leave the other without a voice in the decision. Here each side has a different advantage: the first model gives the first judgment and has the last word; the challenger sees that judgment and can attack it. Reversing the roles gives both companies both positions.
 
-**Who does what.** No competing company writes, checks or scores the test sites.
+**Who does what.** No competing company writes, checks or scores the pretest and test sites.
 
 | Role | Who | Competes in the test? |
 | --- | --- | --- |
-| Writes the test sites and answer keys | A model from a third company | No |
-| Checks each test site without the key | A model from a fourth company *(to be confirmed after a rehearsal)* | No |
+| Writes the pretest and test sites and their answer keys | A model from a third company | No |
+| Checks each of these sites without the key | A model from a fourth company *(to be confirmed after the pretest)* | No |
 | Judges the sites | Anthropic, OpenAI, and both together | Yes |
-| Builds and captures the test sites, after the arms are frozen | The engineer (a Claude model) with our program | No, but same family as arm A |
+| Builds and captures the pretest sites (before the freeze) and the test sites (after it) | The engineer (a Claude model) with our program | No, but same family as arm A |
 | Scores the results | A script, no AI | No |
 
-The third and fourth companies are named after the runs. One weakness stays: a Claude model wrote the instructions for the writer and the reader, and it helps to design the arms. Those instructions are frozen and contain rules, not sites. The engineer that builds the arms, the scorer and the checker, and that builds and captures the test sites after the freeze, is a Claude model too.
+The third and fourth companies are named after the runs. One weakness stays: a Claude model wrote the instructions for the writer and the reader, and it helps to design the arms. Those instructions are frozen and contain rules, not sites. The engineer that builds the arms, the scorer and the checker, and that builds and captures these sites, is a Claude model too.
 
 **The main rule: no arm ever visits a website.** A program collects the evidence once. Every arm judges the same file with the same rubric (the written rules for what counts as a problem). So the study measures who **judges** evidence better, not who finds it better. If the capture misses something, every arm misses it.
 
@@ -71,7 +71,7 @@ The third and fourth companies are named after the runs. One weakness stays: a C
 1. A model from a company that runs none of the arms writes the site and its answer key.
 2. A script checks the package, and a separate reader model checks it without seeing the key.
 3. After the arms are frozen, the site is built, captured and turned into an evidence bundle.
-4. The baseline and the three arms each produce their findings.
+4. The baseline and every arm that was built each produce their findings.
 5. A script, not an AI, compares the findings with the key.
 
 **On a real website**
@@ -79,7 +79,7 @@ The third and fourth companies are named after the runs. One weakness stays: a C
 1. The site comes from a random sample that is fixed in advance.
 2. The program opens the home page and the privacy page as an ordinary visitor, three times, each in a fresh browser. It fills in no forms and enters no restricted area.
 3. The evidence bundle is built in the same way as for a test site.
-4. The baseline and all three arms judge it, one run each. Arm C judges every site in both versions, one run per version (26 December). First the capture has to pass its own check (see Capture of real websites).
+4. The baseline and every arm that was built judge it, one run each. If arm C was built, it judges every site in both versions, one run per version (26 December). First the capture has to pass its own check (see Capture of real websites).
 5. There is no answer key. A person checks a random 20% of the sites by hand, using the same rubric. This is a **human check, not the truth** (see the Ontario municipal sampling plan). The person writes down what they see before the arms' findings are opened (26 December).
 6. Results are published as totals only. A municipality can be told privately, and only about findings the researcher has personally verified.
 
@@ -99,6 +99,12 @@ A hypothesis is a claim that the test can prove wrong.
 
 F1 is one score from 0 to 1 that combines finding the real problems with not raising false alarms.
 
+**If the pretest shows that arm C has no room to win, arm C is not built.** H1, H2 and H0 are then reported as **not tested**, never as "not supported". The question becomes: *how well does one AI agent judge a website's privacy practices, does it beat a simple rule script, and do two companies' models agree?* It is answered on the same 30 test sites, by description and without a new hypothesis:
+
+- the scores of arm A and arm B, with intervals, overall and by issue type;
+- arm A and arm B against the baseline, on R4, R5 and R6;
+- how many correct findings and how many errors arms A and B have in common.
+
 A null result is a real finding: it says a single well-designed agent is enough for this task, which saves cost and complexity.
 
 ## Scope and ground rules
@@ -113,7 +119,7 @@ A null result is a real finding: it says a single well-designed agent is enough 
 1. **The Help2Play wall.** Help2Play is never a test subject, case study, demo example or data source. ICEBERG and Help2Play share no code, data or results.
 2. **Passive only on real sites.** Load pages, read policies, accept or reject cookie banners as a visitor would. Respect robots.txt and keep the request rate low.
 3. **No naming.** Results about real sites are reported only in aggregate. No municipality is named in any public output. Findings the researcher has personally verified may be shared privately with the municipality concerned and, if needed, the Information and Privacy Commissioner of Ontario (IPC), in escalating steps: the municipality first; the IPC if there is no adequate response; naming publicly only as a separate, later decision, with legal advice at that point. Each notice says plainly that the findings come from an automated research tool and were confirmed by the researcher, and notices go only after data collection is complete.
-4. **Fixed before data.** Hypotheses, rubric, metrics, thresholds and the sampling plan are frozen and timestamped before the first real run.
+4. **Fixed before data.** Hypotheses, rubric, metrics, thresholds and the sampling plan are frozen and timestamped before the first run on a test site. The rule of the pretest is fixed before the first pretest site is written.
 
 ## The three arms
 
@@ -154,7 +160,7 @@ Every arm receives the same evidence for each site and returns the same structur
 
 **Reference baseline: rule-based script (confirmed 11 December).** A plain, deterministic script with no AI covers R4, R5 and R6 only: non-essential cookies in the "before any choice" and "after Reject" captures, and the banner's first screen checked against the R6 word lists. It reads the same evidence bundle and is scored by the same scoring script as the three arms. It is a reference point, not a new hypothesis: it does not enter H1 or H2, and its scores are reported alongside, for R4–R6 only. It reports nothing for R1, R2, R3 or R7, which need reading and judgement, and that is stated openly.
 
-**Harness rules for all arms** *(13 December; arm C part changed 25 December)*. Arms A and B differ only in the model; arm C differs in structure. Settings are matched as closely as the two providers allow, and recorded. Each arm is built as well as its design allows, so that the comparison is fair. For every arm: prompts give the goal, the reasons and the completion criteria, not step-by-step rituals; no emphasis "boosters" (IMPORTANT, MUST, be extra careful); no instruction to write out reasoning — findings cite evidence locations instead; the same model settings and effort level, recorded in the run log; the real limits on answer length are shown to the model and are generous. In arm C, the challenge and decision steps receive the whole bundle, because both must look at the evidence themselves. Prompts are audited once before the freeze.
+**Harness rules for all arms** *(13 December; arm C part changed 25 December)*. Arms A and B differ only in the model; arm C differs in structure. Settings are matched as closely as the two providers allow, and recorded. Each arm is built as well as its design allows, so that the comparison is fair. For every arm: prompts give the goal, the reasons and the completion criteria, not step-by-step rituals; no emphasis "boosters" (IMPORTANT, MUST, be extra careful); no instruction to write out reasoning — findings cite evidence locations instead; the same model settings and effort level, recorded in the run log; the real limits on answer length are shown to the model and are generous. In arm C, the challenge and decision steps receive the whole bundle, because both must look at the evidence themselves. Prompts are audited once: arms A and B before the pretest, arm C before the freeze.
 
 **Models and budget** *(10 December; use of models changed 25 December)*:
 
@@ -162,26 +168,26 @@ Every arm receives the same evidence for each site and returns the same structur
 | --- | --- | --- |
 | Used by | Arm A; arm C, challenge and decision in turn | Arm B; arm C, challenge and decision in turn |
 | Access | Claude Console API, prepaid credits, auto-reload off | OpenAI API platform, monthly spend cap |
-| Share of budget | about half *(proposed; was 70%)* | about half *(proposed; was 30%)* |
+| Share of budget | about half (26 December; was 70%) | about half (26 December; was 30%) |
 
 - **Estimated running budget:** about US$100 (about C$140) per month started, counted from 1 January 2027 (paid runs in December are approved one at a time and not counted) across both API accounts (both bill in US dollars; a Canadian card adds currency conversion). That is about US$100 by the end of January, US$200 by the end of February, US$300 by the end of March. Unspent budget carries forward, so a frugal January and February can cover a heavier March. This is an estimate, not a hard stop: an overrun of up to about 20% is acceptable; beyond that, work pauses until a decision is made and logged (confirmed 10 December). The Claude Pro and ChatGPT Plus subscriptions are for development and design only; they do not run the experiment.
 - **Mid-range models** for all runs (see Models chosen).
-- **Pilot first:** all three arms on 5 development sites (dev-10 to dev-14), then project the cost per site to the full test set before any test run. The budget split is adjusted on pilot evidence.
+- **Pilot first:** arms A and B, and later arm C if it is built, on 5 development sites (dev-10 to dev-14), then project the cost per site to the pretest and the test set before they are run. The budget split is adjusted on pilot evidence.
 - **Batch processing** where available, since experiments run in the afternoon and are reviewed in the evening.
-- **Pinned versions:** once pinned, all test arms run within a few weeks, so that no model is retired mid-experiment.
+- **Pinned versions:** all arms run on the test set within a few weeks of each other, so that no model is retired mid-experiment.
 
-**Models chosen** *(26 December 2026)*. Both are the middle model of their company and have the same list price (OpenAI's still to be confirmed), so neither side gets a more expensive model.
+**Models chosen** *(26 December 2026)*. Both are the middle model of their company and have the same list price, so neither side gets a more expensive model.
 
 | | Anthropic | OpenAI |
 | --- | --- | --- |
 | Model | Claude Sonnet 5.6, `claude-sonnet-5-6` | GPT-6.2 Sol, `gpt-6.2-sol` |
-| List price per million tokens, input / output | US$2 / US$10 | US$2 / US$10 (to be confirmed on OpenAI's own price page) |
-| Retirement | Not sooner than 21 December 2027 | No shutdown date found; to be confirmed on OpenAI's own page |
-| Sources | Anthropic models overview and model deprecations pages, read 26 December 2026 | Price lists on other websites and search results, read 26 December 2026 |
+| List price per million tokens, input / output | US$2 / US$10 | US$2 / US$10 |
+| Retirement | Not sooner than 21 December 2027 | No shutdown date listed; at least six months' notice |
+| Sources | Anthropic models overview and model deprecations pages, read 26 December 2026 | OpenAI model page and deprecations page, read 26 December 2026 |
 
-The exact fixed version is recorded here before the first paid run of each model, and the final effort level before the freeze. The effort level is matched as closely as the two companies allow.
+Anthropic states that an ID of this kind is one fixed version. OpenAI lists no separate fixed version of its model, so the log of each run records which model answered. The final effort level is recorded here before the pretest. The effort level is matched as closely as the two companies allow.
 
-**Why the Anthropic model changed.** Claude Sonnet 5.5 was chosen on 13 December. Sonnet 5.6 is newer and costs the same. The change is made before the freeze and before any test site exists. Every arm A result so far, including F1 0.92 and the cost of about US$1.20 per pass over the 19 development sites, comes from Sonnet 5.5. Those results stay on record and are never mixed with new ones. Arm A is run again with Sonnet 5.6, one run on each of the 19 development sites, before it is compared with arm B.
+**Why the Anthropic model changed.** Claude Sonnet 5.5 was chosen on 13 December. Sonnet 5.6 is newer and costs the same per token. The change was made before the freeze and before any pretest or test site existed. Arm A was run again on all 19 development sites on 26 December, one run per site: F1 0.98 (76 of 78 planted problems found, 1 false alarm), US$1.43. The earlier result with Sonnet 5.5 was F1 0.92 and US$1.19. It stays on record and is never mixed with the new one.
 
 **Model change protocol (confirmed 10 December):**
 
@@ -197,19 +203,57 @@ The exact fixed version is recorded here before the first paid run of each model
 
 *Robustness check:* if the budget allows, run one deliberate re-run of all arms on a second model version. If the ranking of the arms holds, the finding is about the design rather than one model.
 
+## The pretest
+
+*(26 December)* The work has three layers. Each one answers its own question.
+
+| Layer | Question | Sites | What may change afterwards |
+| --- | --- | --- | --- |
+| **1. Development** | Do the arms work? | 19, `dev-01` to `dev-19` | Anything |
+| **2. Pretest** | Is there room for arm C to win? | 10 new, `pre-01` to `pre-10` | Only whether arm C is built |
+| **3. Test** | What is the answer? | 30 new, `test-01` to `test-30` | Nothing |
+
+**Why it was added.** On 26 December arm A with Claude Sonnet 5.6 scored F1 0.98 on the 19 development sites. H1 needs a lead of at least 0.05. From 0.98, even a perfect arm C could gain only 0.02. The development sites may be easier than the test sites, because a Claude model helped to create most of them. The pretest finds out, on sites written the same way as the test sites, before the work on arm C is done.
+
+**The rule, fixed before any pretest site exists.** The better F1 of arm A and arm B on the 10 pretest sites decides:
+
+- **above 0.95:** arm C is not built;
+- **0.95 or below:** arm C is built as described above.
+
+F1 is the unrounded mean of three runs, calculated as in Metrics and thresholds. H1 cannot be supported if a single agent scores above 0.95, because F1 cannot be higher than 1.
+
+**How it is run**
+
+1. Arm B is built and tried on the development sites first. Arms A and B are then final: the same versions, prompts and settings are used for the pretest and the test, unless a model is withdrawn (see the model change protocol).
+2. The writer, the reader and the checking script work as for the test set, with the same brief, reader prompt and checker specification (v0.9). The writer gets two batches of five sites, with the rules of batches 1 and 2 of the brief and the names `pre-01` to `pre-10`.
+3. The engineer builds and captures the sites in a separate session, from the spec only.
+4. Baseline, arm A and arm B judge all 10 sites. The baseline runs once, each arm three times.
+5. The scores are opened only after all 10 sites are done, not after the first batch.
+
+**Rules that keep it honest**
+
+- A pretest site never moves into the test set.
+- No arm, prompt or setting is changed because of a pretest result. The brief is not made harder or easier because of it.
+- The research partner learns only the total scores, the costs and the decision until the test results are final.
+- Before any work on arm C starts, the pretest sites, captures, bundles and run logs are moved out of the project, and arm C is built in a new session.
+
+**How sure is the decision?** A simulation with 5 to 7 planted problems per site gave these rough figures. If the true F1 is about 0.90, ten sites would wrongly say "do not build" in about 6 or 7 of 100 cases; five sites in about 16 or 17. Close to 0.95 the result is little better than chance with either number. The real pretest has slightly fewer planted problems (one site has none, two are of the middle level), so the true uncertainty is a little larger. A wrong decision there costs little, because arm C could then gain hardly more than the required 0.05.
+
+**Known limitation.** The same engineer model that builds the pretest sites may later build arm C. A new session does not remember the sites, but it is the same model. Services kept for the unseen sites appear in both the pretest and the test set.
+
 ## Data
 
-Three sources, each answering a different part of the question.
+Three sources, each answering a different part of the question. The synthetic sites come in three sets: development, pretest and test.
 
 | Source | What it is | Ground truth | Used for | When |
 | --- | --- | --- | --- | --- |
-| **OPP-115** | A public research corpus of 115 real privacy policies annotated by law students | Independent expert annotations | A side check on real policy text, for R1 only | February 2027 *(proposed)* |
-| **Synthetic sites** | Static HTML sites built for ICEBERG with planted problems and false signals | Recorded in an answer key before testing | The main test: H1 and H2 | Development: now. Test: after the arm freeze |
-| **Ontario municipal sample** | A pre-registered random sample of municipal websites | None. A person checks 16 of the 80 sites; that is a human check, not ground truth | Real-world description, aggregate results only | April 2027 |
+| **OPP-115** | A public research corpus of 115 real privacy policies annotated by law students | Independent expert annotations | A side check on real policy text, for R1 only | After the test results |
+| **Synthetic sites** | Static HTML sites built for ICEBERG with planted problems and false signals | Recorded in an answer key before testing | Development: building and tuning. Pretest: the decision on arm C. Test: H1 and H2, or the descriptive question if arm C is not built | Development: now. Pretest: after arm B is final. Test: after the arm freeze |
+| **Ontario municipal sample** | A pre-registered random sample of municipal websites | None. A person checks 16 of the 80 sites; that is a human check, not ground truth | Real-world description, aggregate results only | March and April 2027, after the test results |
 
-**Split:** synthetic sites are divided into a development set, used for building and tuning, and a held-out test set, used only once each arm is frozen. OPP-115 is not used for tuning *(proposed)*.
+**Split:** synthetic sites are divided into a development set, used for building and tuning, a pretest set, used once to decide on arm C, and a held-out test set, used only once each arm is frozen. OPP-115 is not used for tuning.
 
-**OPP-115 is a side check.** It does not decide H1 or H2. It is the one source where independent people, not this project, decided the right answers. Its limits: text only, American, from 2015, and the models may have seen it in training. It moves from January to February *(proposed)*; the procedure is still to be agreed.
+**OPP-115 is a side check.** It does not decide H1 or H2. It is the one source where independent people, not this project, decided the right answers. Its limits: text only, American, from 2015, and the models may have seen it in training. It is done after the test results are final; the procedure is still to be agreed.
 
 **OPP-115 notes (checked 11 December 2026):**
 
@@ -261,18 +305,20 @@ R4, R5 and R6 are mostly checkable from captures and page structure, which makes
 
 **Capture windows** *(confirmed 11 December)*. Before-choice evidence = requests from page load until just before the click, plus cookies at that moment; it supports R4. After-Reject evidence = requests made after the click, plus cookies left at the end of the capture; it supports R5. A non-essential cookie set before the click and still present at the end is R5, because the site could have removed it. R4 and R5 are separate issues and can both apply to the same cookie or domain; matching on type + location keeps them apart.
 
-**Synthetic sites: sizes and building** *(confirmed 11 December)*. Development set: 19 sites (dev-01 and dev-02 hand-built; the rest from the generator). dev-15 to dev-19 are held out from tuning; dev-17 to dev-19 were written by the test-set writer as a trial. Held-out test set: 30 sites. No power simulation: if the result is inconclusive, that is reported. Sites are built by a **site generator** from short spec files (layout, banner type, notice sentences, trackers and their timing); answer keys are written separately, before any arm runs. dev-01 and dev-02 are its first test cases: it must reproduce their captures exactly. Development answer keys are kept in a private document and never published before the freeze.
+**Synthetic sites: sizes and building** *(confirmed 11 December)*. Development set: 19 sites (dev-01 and dev-02 hand-built; the rest from the generator). dev-15 to dev-19 are held out from tuning; dev-17 to dev-19 were written by the test-set writer as a trial. Pretest set: 10 sites. Held-out test set: 30 sites. No power simulation: if the result is inconclusive, that is reported. Sites are built by a **site generator** from short spec files (layout, banner type, notice sentences, trackers and their timing); answer keys are written separately, before any arm runs. dev-01 and dev-02 are its first test cases: it must reproduce their captures exactly. Development answer keys are kept in a private document and never published before the freeze.
 
-**Test material** *(11 December; process updated 22 to 25 December)*. The 30 test sites and their answer keys are written by a model from a company that runs none of the arms. Its name is recorded for every site and published after the runs.
+**Pretest and test material** *(11 December; process updated 22 to 26 December)*. The 10 pretest sites, the 30 test sites and their answer keys are written by a model from a company that runs none of the arms. Its name is recorded for every site and published after the runs.
 
 - The brief gives the rubric, the site format, the list of vendors and the distribution rules, and no development material. The brief, the reader prompt and the checker specification were frozen at version 0.9 on 25 December 2026.
-- **Difficulty:** most sites are at the highest level and a few at the middle level. Hard means hard to find, never hard to decide. Two sites have no planted problem.
+- **Difficulty:** most sites are at the highest level and a few at the middle level. Hard means hard to find, never hard to decide. Two test sites and one pretest site have no planted problem.
 - **Decoys** (near-misses that are fine): about as many as the planted problems, up to one and a half times as many.
-- The sites are written in six batches of five, each batch in a new chat.
-- **Checks:** a script checks each package. A reader model from a fourth company, outside all arms, judges each site without the key, in a new chat per site. At most three rounds of fixes; a site that still fails the script is replaced. The researcher accepts the final set on the basis of these checks, without reading the sites.
-- Some outside services are kept for the test set. Details are published after the runs.
+- The test sites are written in six batches of five and the pretest sites in two, each batch in a new chat.
+- **Checks:** a script checks each package. A reader model from a fourth company, outside all arms, judges each site without the key, in a new chat per site. The reader gets only the spec. The order is: script, fixes, reader, script again with the reader's reply. If the writer changes a site after the reader has seen it, a new reader chat reads it again. At most three rounds of fixes; a site that still fails the script is replaced by a new one with the same number, tier and role, logged as attempt 2. The engineer may send a spec back twice, only because it cannot be built; after that the site is replaced in the same way. These two returns are counted separately from the three rounds. When a site has been built, the script checks the key against the real evidence (its second stage); for the pretest this happens before the arm freeze. Where the frozen checker specification says something else about who receives what, or when the reader and the second stage run, this plan decides. The researcher accepts the final set on the basis of these checks, without reading the sites.
+- Some outside services are kept for the pretest and test sets. Details are published after the runs.
+- **Who gets what:** the reader and the engineer get only the spec of a site. The answer key, the design table and the writer's log stay with the researcher, who also runs the checker and the scorer.
+- **Private log** *(26 December)*: the researcher keeps one log for the pretest and one for the test set, outside the project, with the same block for every attempt at a site, time-stamped, failures included. A log is closed when the last bundle of its set is built. Its SHA-256 fingerprint then goes in the public research log, so that anyone can later check that it was not changed. Both logs are opened after the test results are final.
 
-**Separation of roles** *(13 December; updated 22 December)*. The writer never sees the repository or any score. The arms are built, tuned and frozen before the engineer sees any test site; only then does the engineer build and capture them. The research partner, a Claude model, sees no test site, key or reader reply before the freeze. The researcher approves the arms' prompts, so he leaves the test files unread until then. At the freeze, a SHA-256 fingerprint of the private folder goes in the research log, and again when the last test site is accepted, before the engineer sees any of them. **Known limitation:** the engineer knows the number of problems and decoys per site from the checker specification, and it also builds the arms. The research partner wrote the brief, the reader prompt and the checker specification, and also helps to design the arms. These numbers may not be used in any arm's prompt or design.
+**Separation of roles** *(13 December; updated 22 and 26 December)*. The writer never sees the repository or any score. The arms are built, tuned and frozen before the engineer sees any test site; only then does the engineer build and capture them. The pretest is the one exception: the engineer builds those sites earlier, under the rules in The pretest. The research partner, a Claude model, sees no pretest or test site, key, reader reply or private log until the test results are final. Its access to the project is one read-only folder with reports, and nothing about pretest or test sites is saved there. The researcher approves the arms' prompts, so he leaves the pretest and test files unread until the freeze. When the last test site is accepted, and before the engineer sees any of them, a SHA-256 fingerprint of a zip file of the private folder goes in the research log. If a site changes after that, the change is noted in the private log and a new fingerprint is recorded. **Known limitation:** the engineer knows the number of problems and decoys per site from the checker specification, and it also builds the arms. The research partner wrote the brief, the reader prompt and the checker specification, and also helps to design the arms. These numbers may not be used in any arm's prompt or design.
 
 **Build and harness rules** *(11 December, simplified the same afternoon)*. Synthetic sites are minimal: each produces exactly what its answer key lists; realism matters on the real municipal sites. Every tracking ID in a synthetic site is deliberately invalid (for example `G-TEST-ICEBERG`, `000000000000000`). Pages call real third-party addresses, and the capture harness answers them with local stand-in scripts, so the same site always gives the same evidence. **A synthetic capture is invalid only if a page request had no stand-in**, because the evidence would then be incomplete. Other outside connections the browser attempts on its own are refused by a local proxy and listed in the capture file for the record; they do not affect validity. Any change to a shared stand-in means re-capturing every site. Municipal sites are captured in a separate mode with normal, real traffic: their real behaviour is what is measured. Layout of `data/synthetic/`: `sites/`, `stubs/`, `clickpaths/`, `specs/`, with the rules in its README.
 
@@ -287,7 +333,7 @@ Everything after the capture depends on it: if the capture misses a cookie, no a
 3. Each site is captured twice, and the two captures are compared. Real sites change between visits, so differences are explained, not just counted.
 4. Every capture is marked complete or incomplete, with the reason. An incomplete capture is never judged as if it were complete.
 
-What counts as a pass is written into this plan before the freeze. If only the clicks on banners are unreliable, the fallback in the risk table applies: real sites are captured before any choice only. If the capture before any choice is unreliable too, no real site is judged. The test-set results do not depend on this gate.
+What counts as a pass is written into this plan before the freeze of the arms. If only the clicks on banners are unreliable, the fallback in the risk table applies: real sites are captured before any choice only. If the capture before any choice is unreliable too, no real site is judged. The test-set results do not depend on this gate.
 
 ## Evidence bundle
 
@@ -303,9 +349,9 @@ The evidence bundle is everything an analyst may see about one site *(confirmed 
 
 Each cookie and domain carries a plain-language description from the fixed reference list: the company that runs it and what that company says it is for, or "No description available". Descriptions state facts, never judgements such as "essential" or "tracking". Not in the bundle: source code, labels, answer keys, click paths. Format: one JSON file plus the screenshot, hashed at capture; for a person who checks, the same JSON is shown as a readable page. Synthetic bundles may be published after the runs; municipal bundles stay in the git-ignored `runs/municipal/`.
 
-**Bundle wording and details** *(12 December)*. Notice sentences are cited by ID (`notice#S12`), not line number. After-click tables say what the browser **held** at the end of the visit ("your browser held a cookie called `_fbp`"), never when a cookie was set, because the capture records presence, not timing. Banner controls of other kinds (for example a checkbox) are recorded with their own type. **Pilot check:** if Arm A scores near the ceiling on the dev sites, test-site difficulty is raised (longer notices, subtler wording, more overlaps and false signals) before the test-set brief is written; the bundle itself is not made vaguer. This happened in December, and the brief was made harder before it was frozen.
+**Bundle wording and details** *(12 December)*. Notice sentences are cited by ID (`notice#S12`), not line number. After-click tables say what the browser **held** at the end of the visit ("your browser held a cookie called `_fbp`"), never when a cookie was set, because the capture records presence, not timing. Banner controls of other kinds (for example a checkbox) are recorded with their own type. **Pilot check (closed):** the early plan was to make the test sites harder if arm A scored near the ceiling on the development sites. This was done in December, before the brief was frozen on 25 December. The later result of 0.98 is handled by the pretest, not by another change of the brief.
 
-**Pilot: noise and effort checks** *(decided 14 December)*. Arm A's three runs per dev site are used to measure the spread of F1 across identical runs. If that spread is near or above the 0.05 margin in H1, the number of runs per test site is raised, decided before the freeze. Arm A also runs at medium and at high effort on the dev sites. Higher effort should score at least as well; if it does not, the sites or the scoring are checked for ambiguity first. The result also settles whether medium effort is enough. These checks have to hold for the models chosen on 26 December, so they are repeated for arms A and B in the pilot, on dev-10 to dev-14 *(proposed)*. One pass over the 19 development sites cost about US$1.20 for arm A with Sonnet 5.5; Sonnet 5.6 and arm B are not measured yet.
+**Pilot: noise and effort checks** *(decided 14 December)*. Arm A's three runs per dev site are used to measure the spread of F1 across identical runs. If that spread is near or above the 0.05 margin in H1, the number of runs per site is raised for the pretest and the test, decided before the pretest; "three runs" elsewhere then means the new number. Arm A also runs at medium and at high effort on the dev sites. Higher effort should score at least as well; if it does not, the sites or the scoring are checked for ambiguity first. The result also settles whether medium effort is enough. These checks have to hold for the models chosen on 26 December, so they are repeated for arms A and B in the pilot, on dev-10 to dev-14, before the pretest. One pass over the 19 development sites cost US$1.43 for arm A with Sonnet 5.6; arm B is not measured yet.
 
 **Review of false positives** *(decided 14 December)*. Every test-set false positive is reviewed by the researcher, with a second person if one is found, blind to which arm produced it. Only two corrections are allowed, both applied to all arms and logged: an unplanned issue that clearly meets the rubric is added to the key; a planted issue shown to be wrong is removed. A finding judged arguable after the run stays a false positive in the main result, and the count of such findings is reported per arm. The only neutral category is the borderline cases written into the key before any run. Results are reported both before and after review. **The result before review decides H1 and H2** *(26 December)*; the result after review is shown beside it.
 
@@ -313,7 +359,7 @@ Each cookie and domain carries a plain-language description from the fixed refer
 
 ## Metrics and thresholds
 
-The site, not the run, is the unit of analysis. Arms A, B and C run three times per test site *(confirmed 10 December)* and the baseline once. On real websites each arm runs once; arm C runs once in each version. H1 and H2 are decided on the test sites only.
+The site, not the run, is the unit of analysis. Arms A, B and C run three times per test site *(confirmed 10 December)* and the baseline once. On real websites each arm runs once; arm C runs once in each version. H1 and H2 are decided on the test sites only, and only if arm C was built. Everything below about arm C, H1 and H2 applies only in that case.
 
 | Metric | What it measures | How |
 | --- | --- | --- |
@@ -425,9 +471,9 @@ Every item below is written into code and committed, with a timestamp, before th
 2. **Inclusion rule.** A municipality is included if it has its own website on its own domain. A municipality served only by its county's site is recorded as "no own site" and excluded; a page or section on another organisation's website is never assessed as a unit. The number of such municipalities found among those drawn is reported (confirmed 10 December).
 3. **Sample size.** 80 sites *(confirmed 10 December)*, giving roughly ±10 percentage points of precision on a reported proportion at 95% confidence. 50 sites would give about ±13. Both figures allow for the small population.
 4. **Stratification.** A random draw within tiers (single, lower, upper) and population bands, so large cities and small townships are both represented. The random seed is fixed and recorded. Within each group, all municipalities are put in random order: the first ones are the sample and the rest are the reserve list, in that order.
-5. **Missing sites** *(changed 26 December)*. Three attempts on separate days. If all fail, the next site on the reserve list of the same group (tier and population band) takes the place. The same applies to a drawn municipality that turns out to have no own site. An incomplete capture counts as a failed attempt *(proposed)*. The report says how many sites were replaced, why, and from which groups. Reserves restore the number of sites; they do not fully remove the bias if the missing sites differ from the rest.
+5. **Missing sites** *(changed 26 December)*. Three attempts on separate days. If all fail, the next site on the reserve list of the same group (tier and population band) takes the place. The same applies to a drawn municipality that turns out to have no own site. An incomplete capture counts as a failed attempt. The report says how many sites were replaced, why, and from which groups. Reserves restore the number of sites; they do not fully remove the bias if the missing sites differ from the rest.
 6. **What is captured.** The home page, the privacy page, and cookie and network behaviour in three captures, each in a fresh browser session: before any choice, after "Reject", and after "Accept". Nothing else.
-7. **Arms.** The baseline and all three arms judge every sampled site, so that no model family is left out (25 December). One run each; arm C runs once in each version on all sites (26 December). Results of arm C are the average of its two versions, with both shown. A failed run on a real site is left out of that arm's percentages, and the number of failed runs is shown.
+7. **Arms.** The baseline and every arm that was built judge every sampled site, so that no model family is left out (25 December). One run each; arm C runs once in each version on all sites (26 December). Results of arm C are the average of its two versions, with both shown. A failed run on a real site is left out of that arm's percentages, and the number of failed runs is shown.
 8. **Human check, not the truth** (26 December). A person checks a random 20% of the sampled sites, 16 of 80, drawn with a fixed random seed from the final 80, with the same rubric and the same evidence bundle: the researcher, ideally with a second person. The researcher is not a lawyer, and his reading is not treated as the right answer.
    - Reported: how many of each arm's findings the person confirmed, and what the person noted that the arm did not report. If two people check, how often they agree is reported too.
    - Two groups are reported separately. R4, R5 and R6 rest mostly on facts that anyone can see in the bundle: cookies, outside companies, buttons. R1, R2, R3 and R7 also depend on reading the notice, so a person's opinion is less certain there.
@@ -444,7 +490,7 @@ Two logs, both main deliverables.
 | Field | Example |
 | --- | --- |
 | run_id, timestamp | `2027-03-04T15:02Z-a7f3` |
-| arm, site_id, dataset, split | `C` (version 1, run 2), `syn-012`, `synthetic`, `test` |
+| arm, site_id, dataset, split | `C` (version 1, run 2), `test-12`, `synthetic`, `test` |
 | model and version per agent | pinned model identifiers and effort level |
 | prompt and rubric versions | `prompts@v0.3`, `rubric@v0.3` |
 | evidence bundle hash | checksum of the captured evidence |
@@ -469,12 +515,12 @@ iceberg/
 
 ## Version and change control
 
-The plan is fixed before any research data is seen, so that it cannot be adjusted to the findings (decided 10 December).
+The plan is fixed before any test-set or municipal data is seen, so that it cannot be adjusted to the findings (decided 10 December). The rule of the pretest is fixed before any pretest site exists.
 
 | Stage | What may change | How changes are recorded |
 | --- | --- | --- |
-| **Draft (now, v0.2)** | Anything; building and tuning on development sites is allowed | A new version number, a line in "Changes since v0.1", and a note in the research log |
-| **Freeze (v1.0), with arms A, B and C, around 31 January 2027** | Nothing after this point without an amendment | Approved by Nick before any test-set run or municipal sampling; exported, committed to GitHub with a tag, and registered on OSF |
+| **Working plan (now, v0.3)** | Until the pretest starts: anything; building and tuning on development sites is allowed. From the first pretest site on: arms A and B, the pretest rule and the brief no longer change. The pretest result decides only whether arm C is built | A new version number, a line in the list of changes, and a note in the research log |
+| **Freeze (v1.0), with all arms that are built, before the engineer sees any test site** | Nothing after this point without an amendment | Approved by Nick before any test-set run or municipal sampling; exported, committed to GitHub with a tag, and registered on OSF |
 | **After the freeze** | Only through numbered amendments | Original text is never edited silently. Each amendment is added to an Amendments section at the end of this plan |
 
 **Each amendment records:** its number and date; what changed, quoting the original text; why; and whether it was made **before or after** seeing any test results. An amendment made after seeing results is labelled **post hoc**, and where possible the results are reported both with and without it.
@@ -491,14 +537,14 @@ The plan is fixed before any research data is seen, so that it cannot be adjuste
 | When | What |
 | --- | --- |
 | December 2026 (done) | Rubric v0.3, 19 development sites, capture and bundle for synthetic sites, baseline, arm A, scorer, package checker, frozen test-set brief |
-| Rest of December 2026 | Arm A run again with Sonnet 5.6; arm B built and run on the development sites |
-| January 2027 | Arm C, pilot of all arms, freeze of arms A, B and C and of this plan (v1.0) around 31 January. Test sites are written in parallel |
-| February | Remaining test sites, OPP-115 side check *(proposed)*, capture mode for real websites, municipal sample and reserve list drawn and locked, capture gate |
-| March | Test set built, captured and run; H1 and H2 answered; prototype and log ready by about 15 March |
-| April | Ontario municipal sample captured and judged, report, demo preparation |
+| Rest of December 2026 | Arm A run again with Sonnet 5.6 (done); arm B built and run on the development sites |
+| January 2027 | Pilot checks of arms A and B; pretest written, checked, built and run; decision on arm C |
+| February | Arm C, if it is built, tried on the development sites; the 30 test sites written and checked; freeze of all arms and of this plan (v1.0) |
+| March | Test sites built, captured and run; results; prototype and log ready |
+| March and April | OPP-115 side check; capture mode for real websites, municipal sample and reserve list drawn and locked, capture gate; municipal sample captured and judged; report |
 | May | Demo |
 
-The arm freeze may slip to early February. In that case the later dates are checked again.
+The dates are estimates. The order is fixed: nothing in a later step starts before the step it depends on. The dates are checked again after the pretest.
 
 ## Risks and drift guards
 
@@ -508,16 +554,37 @@ The arm freeze may slip to early February. In that case the later dates are chec
 | Help2Play patterns returning | Next.js, Supabase or feature lists appearing in ICEBERG | The Help2Play wall; separate repository |
 | Circular ground truth | Rules, keys and arms all shaped by the same people and models | Test sites written by a model outside all arms and checked by another one, also outside all arms; OPP-115 as independent data |
 | The work and the plan drift apart | Decisions in the log that the plan does not show | The regular check above |
-| The single agents are too good to beat | Arm A scored 0.92 on the development sites with Sonnet 5.5; arm C needs 0.05 more than the better one | Harder test sites; the outcome rules fixed in advance; reported by difficulty level |
+| The single agents are too good to beat | Arm A scored 0.98 on the development sites with Sonnet 5.6; arm C needs 0.05 more than the better one | The pretest, with its rule fixed in advance |
+| The pretest looks like a way to avoid work | A decision without evidence, or a rule changed afterwards | Ten sites, rule and fallback question fixed before any of them exists; scores opened once |
 | Arm C too expensive | More than four times the average cost of arms A and B. A rough guess for arm C is about three times that average | Only disputed items go to the third step; measured on development sites before the freeze; cost reported separately |
 | Moving the goalposts | Changing thresholds or the rubric after seeing results | Freeze and timestamp before test runs; log every change |
 | The capture misses things on real websites | Differences from what a person sees in a browser, or between two captures of the same site | The capture gate; every capture marked complete or incomplete |
-| Capture of real websites eats February | Browser automation problems dominating the log | Test-set results stand alone; cap this work at two weeks. If clicking real banners is not reliable by then: synthetic sites stay fully automated; real sites are captured before any choice only (R3, R4); R5 and R6 are measured on synthetic sites only, and the limitation is reported (confirmed 10 December). R1 and R2 are not affected; R7 is judged from the first capture only *(proposed)* |
+| Capture of real websites takes too long | Browser automation problems dominating the log | Test-set results stand alone; cap this work at two weeks. If clicking real banners is not reliable by then: synthetic sites stay fully automated; real sites are captured before any choice only (R3, R4); R5 and R6 are measured on synthetic sites only, and the limitation is reported (confirmed 10 December). R1 and R2 are not affected; R7 is judged from the first capture only |
 | Too few sites for clear results | Very wide confidence intervals | Call v0 a pilot; report intervals honestly |
 | Cost overrun | Spend per run creeping up | Estimated running API budget of about US$100 per month started, from 1 January, with up to 20% tolerance (confirmed 10 December); cost logged per run |
 | Legal or ethical exposure on real sites | Any temptation to name a site or go beyond passive capture | Aggregate reporting only; passive capture only; advice before any publication |
 
+## Changes since v0.2
+
+Version 0.2 was approved on 26 December in the morning and is kept in Git. The changes were made **after** the first result of arm A with Sonnet 5.6 (F1 0.98 on the development sites), before arm B was built, and before any pretest or test site was written.
+
+| Part | v0.2 | v0.3 |
+| --- | --- | --- |
+| Layers of the work | Development, test | Development, pretest, test |
+| Arm C | Always built | Built only if the better of arms A and B scores 0.95 or below on the pretest |
+| If arm C is not built | Not foreseen | H1, H2 and H0 "not tested"; the question about one agent, the rule script and the agreement of the two models |
+| When arms A and B are final | At the freeze | Before the pretest |
+| Engineer and unseen sites | Sees none before the freeze | Builds the pretest sites earlier, in a separate session; still sees no test site before the freeze |
+| Log of the unseen sites | Not described | Private log per set, sealed with a fingerprint |
+| Site that fails | Replaced | Replaced under the same number, logged as attempt 2; the engineer may send a spec back twice |
+| Order of script and reader | Not described | Script first, then reader, then script again |
+| Freeze | Around 31 January | Before the engineer sees any test site; estimate February |
+| OPP-115 and preparation of the municipal sample | February | After the test results |
+| Models | OpenAI's price and shutdown date to be confirmed | Confirmed on OpenAI's own pages |
+
 ## Changes since v0.1
+
+This table compares v0.1 with v0.2. Where v0.3 changed something again, the table above decides.
 
 The changes of 25 and 26 December are one round of editing, so they share one version number.
 
@@ -553,10 +620,10 @@ All changes were made before any test site was written and before any test resul
 | Repeating a run | Not stated in one place | Only when no answer came back |
 | Models | Claude Sonnet 5.5; OpenAI model open | Claude Sonnet 5.6 and GPT-6.2 Sol, the same class and price (OpenAI's price to be confirmed) |
 | Published percentages for real websites | Arm not stated | From the arm with the highest F1 on the test set |
-| Budget | 70% Anthropic, 30% OpenAI | About half and half *(proposed)* |
+| Budget | 70% Anthropic, 30% OpenAI | About half and half |
 | Second labeller | Required before keys are frozen | Not required for test sites; a second person wanted for real websites |
 | Real websites | Arms not specified | Baseline and all three arms |
-| OPP-115 | January, split into tuning and test parts | February, as a side check, not used for tuning *(proposed)* |
+| OPP-115 | January, split into tuning and test parts | February, as a side check, not used for tuning |
 
 ## References
 
