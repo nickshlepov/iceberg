@@ -296,6 +296,49 @@ def test_mixed_rubric_versions_allowed_with_the_option(tmp_path):
     assert any("rubric@v0.1" in n and "rubric@v0.2" in n for n in notes)
 
 
+# Plan v0.2: results of different model versions are never pooled. Unlike the
+# rubric rule above, no option allows it.
+
+def _two_models(tmp_path, rubrics=("rubric@v0.3", "rubric@v0.3")):
+    """demo-01 has an old and a new run, demo-02 only an old one, as after a
+    partial rerun. The new run failed, so it names no answering model."""
+    keys_dir, runs_dir = tmp_path / "keys", tmp_path / "runs"
+    keys_dir.mkdir()
+    old = {"model_requested": "model-old", "model_served": "model-old", "outcome": "ok", "findings": []}
+    new = {"model_requested": "model-new", "model_served": None, "outcome": "api_error", "findings": None}
+    for site, name, log, rubric in (("demo-01", "2026-12-25T100000Z", old, rubrics[0]),
+                                    ("demo-01", "2026-12-26T100000Z", new, rubrics[1]),
+                                    ("demo-02", "2026-12-25T100000Z", old, rubrics[0])):
+        (keys_dir / f"{site}.json").write_text(json.dumps(dict(KEY, site_id=site)), encoding="utf-8")
+        (runs_dir / site).mkdir(parents=True, exist_ok=True)
+        log = {"arm": "A", "site_id": site, "rubric": {"version": rubric}, **log}
+        (runs_dir / site / f"{name}.json").write_text(json.dumps(log), encoding="utf-8")
+    return keys_dir, runs_dir
+
+
+def test_mixed_models_are_refused_and_the_sites_are_named(tmp_path):
+    keys_dir, runs_dir = _two_models(tmp_path)
+    with pytest.raises(SystemExit) as stop:
+        run(keys_dir, "A", runs_dir=runs_dir)
+    assert "different models" in str(stop.value)
+    assert "model-new: demo-01" in str(stop.value) and "model-old: demo-02" in str(stop.value)
+
+
+def test_the_rubric_option_does_not_allow_mixed_models(tmp_path):
+    keys_dir, runs_dir = _two_models(tmp_path, rubrics=("rubric@v0.2", "rubric@v0.3"))
+    with pytest.raises(SystemExit, match="different models"):
+        run(keys_dir, "A", runs_dir=runs_dir, allow_mixed_rubrics=True)
+
+
+def test_each_model_can_still_be_scored_alone(tmp_path):
+    keys_dir, runs_dir = _two_models(tmp_path)
+    new, _, _ = run(keys_dir, "A", sites=["demo-01"], runs_dir=runs_dir)
+    assert [s.status for s in new] == ["failed (api_error)"]
+    old_logs = [runs_dir / site / "2026-12-25T100000Z.json" for site in ("demo-01", "demo-02")]
+    old, _, _ = run(keys_dir, "A", run_files=old_logs)
+    assert [s.status for s in old] == ["ok", "ok"]
+
+
 # Decision Q8 (19 Dec): a failed run is left out of the false-signal rate, in
 # both the decoys flagged and the decoys total, like a site with no run. The
 # form prints the number of failed runs next to the rate. F1 is unchanged.

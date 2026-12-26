@@ -26,7 +26,7 @@ def fake_message(text=ANSWER, stop_reason="end_turn"):
     return FakeMessage(
         content=[SimpleNamespace(type="text", text=text)],
         stop_reason=stop_reason,
-        model="claude-sonnet-5-5",
+        model=arm_a.MODEL,
         usage=SimpleNamespace(input_tokens=1000, output_tokens=500,
                               cache_creation_input_tokens=0, cache_read_input_tokens=0),
     )
@@ -83,3 +83,23 @@ def test_schema_failure_keeps_the_raw_answer(isolated):
     assert rec["outcome"] == "schema_failure"
     assert rec["findings"] is None
     assert "R9" in rec["raw_response"]["content"][0]["text"]
+
+
+# Sonnet 5.6 (26 Dec): two kinds of answer that Sonnet 5.5 did not give.
+
+def test_answer_the_api_marks_as_not_matching_is_a_schema_failure(isolated):
+    # The text parses, but the API says it does not match: it must not count as "ok".
+    message = fake_message(text='{"findings": []}', stop_reason="schema_enforcement_failed")
+    rec = json.loads(arm_a.run_site(fake_client(message), "dev-99").read_text(encoding="utf-8"))
+    assert rec["outcome"] == "schema_failure"
+    assert rec["findings"] is None
+    assert "schema_enforcement_failed" in rec["error"]
+    assert rec["cost"]["usd"] == pytest.approx(0.007)  # billed, so still counted
+
+
+def test_only_the_last_text_block_is_read(isolated):
+    message = fake_message()
+    message.content.insert(0, SimpleNamespace(type="text", text='{"findings": [{"issue_type": "R'))
+    rec = json.loads(arm_a.run_site(fake_client(message), "dev-99").read_text(encoding="utf-8"))
+    assert rec["outcome"] == "ok"
+    assert [f["issue_type"] for f in rec["findings"]] == ["R6"]

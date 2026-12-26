@@ -1,10 +1,11 @@
 # ICEBERG — notes for Claude Code
 
 ## What this project is
-Applied AI research by Nick Shlepov. Question: does a multi-agent "Privacy
-Agency" assess a website's privacy practices better than a single agent?
-v0 covers privacy only. The research plan in `plan/` is the reference for
-every method decision; if code and plan disagree, ask, don't guess.
+Applied AI research by Nick Shlepov. Question: do models from two companies,
+working together, judge a website's privacy practices better than either of
+them alone? v0 covers privacy only. The research plan in `plan/` is the
+reference for every method decision; if code and plan disagree, ask, don't
+guess.
 
 ## Authority
 This file is the operating rules for Claude Code, the engineer on this
@@ -47,9 +48,10 @@ The research-integrity rules are public: see `RESEARCH_PROTOCOL.md`.
 - **Arm prompts** (plan: "Harness rules for all arms"). Give the goal, the
   reasons and the completion criteria, not step-by-step rituals. No emphasis
   boosters such as IMPORTANT or MUST. Never ask the model to write out its
-  reasoning; findings cite evidence locations instead. Same model settings
-  and effort level for every arm, recorded in the run log. Show the model the
-  real token limits; hard limits only as a backstop.
+  reasoning; findings cite evidence locations instead. Model settings and
+  effort level matched across the arms as closely as the two providers allow,
+  recorded in the run log. Show the model the real token limits; hard limits
+  only as a backstop.
 
 ## When to stop and ask Nick
 Stop and ask Nick before you: read or print a secret, a key or the contents of 

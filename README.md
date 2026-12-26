@@ -2,21 +2,23 @@
 
 *What's below the waterline?*
 
-Applied AI research: does a multi-agent design (specialists, an
-agency head and a watchdog) assess a website's privacy practices
-better than a single well-designed agent?
+Applied AI research: do AI models from two companies, working
+together, judge a website's privacy practices better than either of
+them alone?
 
-**Status:** research plan v0.1, work in progress. No results yet.
+**Status:** research plan v0.2, work in progress. No results yet.
 Built so far: a generator for fictional test sites with planted
-issues, an offline capture step, a deterministic strict scorer and
-the single-agent baseline (Arm A), run once on ten fictional
-development sites. Next: the other arms, a held-out test set, then a
-pre-registered sample of Ontario municipal websites. Only fictional
-organisations have been assessed so far.
+issues, an offline capture step, a deterministic strict scorer, a
+rule-based baseline, a checker for test-site packages, and the first
+single agent (Arm A), run on 19 fictional development sites. Next: the
+other arms, a held-out test set, then a pre-registered sample of
+Ontario municipal websites. Only fictional organisations have been
+assessed so far.
 
 ## Approach
-- Three arms: single-agent baseline, baseline + blind second check,
-  multi-agent Privacy Agency; plus a rule-based reference baseline.
+- Three arms: one Anthropic agent (A), one OpenAI agent (B), and their
+  collaboration (C: judgment, challenge, decision, in both
+  directions); plus a rule-based reference baseline.
 - Data: fictional test sites with planted issues, the OPP-115 corpus,
   and a random sample of Ontario municipal websites, with the
   sampling method fixed before the first sample is drawn.
@@ -55,7 +57,7 @@ python -m pytest tests/ -q
 
 On macOS or Linux, activate with `source .venv/bin/activate`.
 
-The tests are offline and free (456 passed on 25 December 2026). A
+The tests are offline and free (461 passed on 26 December 2026). A
 run of an arm calls the Anthropic API and costs money. It needs an
 API key in a key file kept outside the project folder. In the terminal
 where you run paid commands, set the environment variable

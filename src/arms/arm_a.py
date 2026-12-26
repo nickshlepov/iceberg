@@ -1,4 +1,4 @@
-"""Arm A: the single-agent baseline (plan: "The three arms").
+"""Arm A: one Anthropic agent (plan: "The three arms").
 
 Usage, from the repository root:
     python -m src.arms.arm_a dev-01 dev-02
@@ -35,7 +35,7 @@ from src.capture.capture import REPO
 from src.rubric import RUBRIC_FILE, RUBRIC_VERSION  # the one rubric all arms read
 
 ARM = "A"
-MODEL = "claude-sonnet-5-5"  # pinned 13 December (plan: "Pinned so far")
+MODEL = "claude-sonnet-5-6"  # one fixed version, chosen 26 December (plan: "Models chosen")
 EFFORT = "high"  # set explicitly; recorded in every log
 MAX_TOKENS = 64_000  # thinking counts toward it; the prompt states this limit
 PROMPT_FILE = REPO / "prompts" / "arm_a_v0.1.md"
@@ -46,7 +46,7 @@ PRICING = {
     "input_usd_per_mtok": 2.0,
     "output_usd_per_mtok": 10.0,
     "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-    "accessed": "2026-12-13",
+    "accessed": "2026-12-26",
 }
 
 
@@ -200,13 +200,20 @@ def _read_answer(record: dict, message) -> None:
         record["cost"] = {"usd": cost_usd(usage["input_tokens"], usage["output_tokens"]), **PRICING}
     record["model_served"] = _optional(record, "model_served", lambda: message.model)
     record["stop_reason"] = message.stop_reason
-    raw = "".join(b.text for b in message.content if b.type == "text")
+    # The last text block only: from Sonnet 5.6 on, an earlier one can hold
+    # unfinished JSON (Anthropic's migration guide, read 26 December).
+    texts = [b.text for b in message.content if b.type == "text"]
+    raw = texts[-1] if texts else ""
 
     if message.stop_reason == "refusal":
         category = _optional(record, "stop_details.category", lambda: message.stop_details.category)
         record.update(outcome="refusal", error=f"refusal: {category}")
     elif message.stop_reason == "max_tokens":
         record.update(outcome="truncated", error=f"answer cut off at max_tokens={MAX_TOKENS}")
+    elif message.stop_reason == "schema_enforcement_failed":
+        # New with Sonnet 5.6. Never parsed: the text could look complete and
+        # pass, although the API itself says it does not match the schema.
+        record.update(outcome="schema_failure", error="the API reports schema_enforcement_failed")
     else:
         try:
             findings, warnings = validate(raw)

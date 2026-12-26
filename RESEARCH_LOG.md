@@ -1134,3 +1134,16 @@ Run by Nick in his own terminal under the rules above: dev-03 alone first (an en
 - **Version check.** A new reader read the whole plan twice on 26 December: nothing blocking. The points found were fixed. After the second reading, five wording fixes were made, the last "proposed" marks were removed on approval and the status line was updated; these were not read again.
 - **Not checked.** The price and shutdown date of GPT-6.2 Sol on OpenAI's own pages; whether both model names point to one fixed version; the real cost of arms B and C.
 - **Next.** Close the gap in the protocol, confirm the two models, rerun arm A with Sonnet 5.6, then build arm B. Each paid run needs its own approval and ceiling.
+
+### 2026-12-26, 10:40 — Protocol version 1.1; arm A prepared for Claude Sonnet 5.6
+
+- **Protocol 1.1 (researcher).** The question and the arms follow plan v0.2. Section 6 now allows one more run per development site for a new rubric version or a new model version, before the arms are frozen. The first exception was written down after the rerun of 25 December, which had not followed the old wording. The second is written before the rerun it allows. Sections 7 and 9 were corrected, because the test-site writer no longer shares a model family with the arms.
+- **A gap caught before use.** The research partner's first wording would also have forbidden the three runs per test site and the repeated pilot runs that the plan sets. The engineer noticed it, and a bullet on runs planned in advance was added. One try means one start of the command.
+- **Why arm A is rerun.** The model changes from Sonnet 5.5 to Sonnet 5.6, not to improve a score. The new runs are the Sonnet 5.6 record whatever they show. Prompt, rubric v0.3, bundles, answer format, token limit and effort (high) stay the same.
+- **Two changes in how arm A reads an answer (engineer).** It reads only the last text block, and an answer that Anthropic marks as not fitting the format is always a schema failure. All 47 old answers give the same result as before.
+- **Scorer.** It now refuses to score runs of different models together. Before, a partial rerun would have mixed them in one score.
+- **A difference that cannot be switched off.** According to Anthropic, a short note about the model's writing speed is added to the instructions of Sonnet 5.6. The project's own prompt does not change.
+- **OpenAI model checked on OpenAI's own pages.** GPT-6.2 Sol costs US$2 in and US$10 out per million tokens, the same as Sonnet 5.6, and no shutdown date is listed. No separate fixed version is listed, so the log of each run records which model answered. Anthropic states that an ID like that of Sonnet 5.6 is one fixed version. This closes two of the open points of 10:10, except that OpenAI does not say whether its name can change underneath.
+- **Checks.** 461 offline tests pass, 5 of them new; all 92 old run logs are unchanged, and the researcher has a copy outside the project.
+- **Not checked.** Anything that needs a real call to Sonnet 5.6. The two new kinds of answer were tested with made-up answers only.
+- **Next.** The paid rerun of arm A on the 19 development sites, in batches of 5 and 14 sites, each with its own approval and ceiling. Expected cost about US$1.20.

@@ -1,10 +1,10 @@
-# ICEBERG research protocol, version 1
+# ICEBERG research protocol, version 1.1
 
 How ICEBERG keeps its results honest. Written 18 December 2026 by Nick Shlepov, the researcher. It describes commitments made before any test result exists. Changes are made only by the researcher and are recorded in [RESEARCH_LOG.md](RESEARCH_LOG.md), which is append-only.
 
 ## 1. The question and the arms
 
-Does a multi-agent "Privacy Agency" assess a website's privacy practices better than a single agent? Arm A is one agent. Arm B adds a blind second check by a different model. Arm C uses specialists, a head and a blind-first watchdog. A rule-based baseline covers the tracking and banner rules only. The hypotheses and the pass rule are in the research plan in `plan/`.
+Do models from two companies, working through independent judgment, challenge and decision, judge a website's privacy practices better than either model alone? Arm A is one Anthropic agent. Arm B is one OpenAI agent with the same instructions and evidence. Arm C is their collaboration: one judges, the other challenges, and the first decides what is disputed. It runs in both directions. A rule-based baseline covers the tracking and banner rules only. The hypotheses and the pass rule are in the research plan in `plan/`.
 
 ## 2. The rubric decides
 
@@ -28,13 +28,15 @@ The baseline's rule table is written from a general list, not from the developme
 
 ## 6. Runs
 
-- A first pass is one run per site. A site is re-run only when no answer was billed or given (an error before the call). A completed run, a refusal, a schema failure or a truncated answer is never re-run.
+- A first pass is one run per site. A run is repeated only when a call returned no answer. If arm C has several steps, only the step without an answer is repeated. After three tries without an answer the run counts as failed. One try means one start of the command. A completed run, a refusal, a schema failure or a truncated answer is never repeated.
+- There are two exceptions, both on development sites only and both before the arms are frozen: a new rubric version, and a new model version. Every site may then be run once more. The reason is logged first, and the earlier results stay on record and are never mixed with the new ones.
+- Runs that the research plan sets in advance are not repeats: the three runs per test site, and the pilot's checks of noise and effort on development sites.
 - Paid runs are started by the researcher himself, one step at a time, under a spending cap.
-- Model versions are pinned at build and do not change inside the experiment.
+- Model versions are pinned. After the arms are frozen they do not change, unless a provider withdraws a model; the research plan says what happens then.
 
 ## 7. Development and test sets
 
-- The development set and the test set are authored separately. Shuffling one pool was rejected: the sites are authored, not sampled, and shuffling would blur author style and the shared model family between the writer and the arms.
+- The development set and the test set are authored separately. Shuffling one pool was rejected: the sites are authored, not sampled, and shuffling would blur the different authors of the two sets.
 - Some development sites are held out from all tuning, chosen in advance, as an internal check.
 - Any tuning is done on development sites only, never on test sites.
 - The test set is frozen with a recorded hash of its private folder before any arm sees it.
@@ -46,7 +48,7 @@ Sites are made harder to find issues in, never harder to decide. Difficulty is d
 
 ## 9. Reporting
 
-Results are reported with their limits: small samples, one model family on both sides of the work, synthetic sites, post-hoc corrections. Intervals are reported, not just point scores. Failed runs count as misses.
+Results are reported with their limits: small samples, a Claude model that helps to design and build the arms and builds the scorer, synthetic sites, post-hoc corrections. Intervals are reported, not just point scores. Failed runs count as misses.
 
 ## 10. Independent review of documents
 
@@ -59,3 +61,4 @@ A design document may be sent to an independent reviewer, a fresh agent that has
 ## Change log
 
 - Version 1, 18 December 2026: first version.
+- Version 1.1, 26 December 2026: the question and the arms follow research plan v0.2. Section 6 now has the two exceptions. The one for a new rubric version was written down after the rerun of 25 December, which had not followed the old wording; see the log entry of 25 December, 13:00. The one for a new model version was written before the rerun it allows. Section 6 also describes runs planned in advance, and sections 7 and 9 were corrected.

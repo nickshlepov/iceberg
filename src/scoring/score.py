@@ -360,6 +360,18 @@ def run(keys_folder: Path, arm: str, sites=None, run_files=None, runs_dir: Path 
             sys.exit(f"Refused: these runs use different rubric versions ({', '.join(versions)}); "
                      "score them separately, or add --allow-mixed-rubrics.")
         notes.insert(0, f"Mixed rubric versions in one table: {', '.join(versions)}")
+
+    # Plan v0.2: results of different model versions are never pooled, so no
+    # option allows it. Compared by the model asked for, because a call that
+    # failed has no answering model.
+    by_model = {}
+    for s in scores:
+        if s.log:
+            by_model.setdefault(str(s.log.get("model_requested")), []).append(s.site_id)
+    if len(by_model) > 1:
+        sys.exit("Refused: these runs use different models ("
+                 + "; ".join(f"{model}: {', '.join(names)}" for model, names in sorted(by_model.items()))
+                 + "); score each model separately, with --sites or --runs.")
     return scores, keys, notes
 
 
