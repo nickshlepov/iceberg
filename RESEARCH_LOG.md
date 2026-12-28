@@ -1206,3 +1206,35 @@ Run by Nick in his own terminal under the rules above: dev-03 alone first (an en
 - **Checks (engineer).** 461 old and 152 new tests pass. 70 faults planted on purpose, 35 in the first half of the work and 35 in the second, were all caught. One new package was installed, `openai` 3.76.1.
 - **Not checked.** No call to OpenAI has been made. Only the first paid call shows whether OpenAI accepts the answer format, the effort level and the other settings, and what a site really costs. The research partner read the engineer's reports, not the code.
 - **Next.** One paid call on dev-11, then the other 18 development sites, then the pilot.
+
+### 2026-12-28, 11:12 — First full pass of arm B on the 19 development sites: F1 0.93
+
+- **What was done.** One paid test on dev-11, checked by the engineer before anything else was run, then the other 18 sites once each. Effort high, rubric v0.3, all answers valid, no failed run, nothing repeated. OpenAI accepted the answer format and reported the settings we asked for; caching was off. It does not report the image detail.
+- **Result (scored by the researcher).** TP 71, FP 3, FN 7: precision 0.96, recall 0.91, F1 0.9342. No false signal was flagged (0 of 123). Cost US$0.9922, time 494.0 s.
+- **Beside arm A** (Sonnet 5.6, 26 December): TP 76, FP 1, FN 2, F1 0.9806, US$1.4325, 368.8 s. Arm B is about 31% cheaper at the same price per token and about 34% slower. On dev-10 to dev-19 alone, arm B has F1 0.9333.
+- **What it does not show.** One run per site. The difference of 0.046 is five missed problems and two false alarms, and part of it may be chance. The development set may also favour arm A: a Claude model helped to create most of these sites, and the rubric was made clearer while only arm A existed. The unseen sites are written by a model from a third company, so this should matter less there.
+- **What it means for the pretest.** The better of the two arms decides about arm C. On these sites that is arm A, which is above 0.95. This is no forecast for the pretest sites.
+- **Not checked.** Which problems were missed, and whether both arms miss the same ones.
+- **Next.** Decide on tuning, then the pilot on dev-10 to dev-14.
+
+### 2026-12-28, 15:03 — Two rules for the pilot, fixed before any of its results were scored
+
+- **Why.** Plan v0.3 says that more runs are needed if the spread of F1 is "near or above" 0.05, and that the pilot settles whether medium effort is "enough". Both words were still open. The researcher approved these definitions before scoring.
+- **Number of runs.** For each arm: the highest minus the lowest F1 of its three runs at high effort on dev-10 to dev-14. If it is 0.04 or more in either arm, both arms get five runs per site instead of three in the pretest and the test. One missed problem on these five sites moves F1 by about 0.02.
+- **Effort.** Both arms stay on high, unless the mean F1 at medium is at least as good in both arms.
+- **No tuning (researcher).** Arm A's prompt has never been changed since its first version, so arm B is not tuned either. Both arms keep the same prompt.
+- **How it is run.** Dev-10 to dev-14, three runs at high and three at medium effort for each arm, 60 calls. Everything is scored together at the end.
+
+### 2026-12-28, 16:03 — Pilot done: both arms stay on high effort, with three runs per site
+
+- **What was done.** Dev-10 to dev-14 (27 planted problems), three runs at high and three at medium effort for each arm, 60 calls. Nothing was repeated. Scored together by the researcher, under the two rules of 15:03.
+- **Arm A, high:** F1 0.9811, 0.9811, 0.9811; mean 0.9811. No false alarm, no failed run. US$1.2697.
+- **Arm A, medium:** F1 0.9615, 0.9412, 0.9811; mean 0.9613. One failed run. US$1.0402.
+- **Arm B, high:** F1 0.8889, 0.9057, 0.8889; mean 0.8945. No failed run. US$0.8453.
+- **Arm B, medium:** F1 0.8889 three times; mean 0.8889. No failed run. US$0.7087.
+- **False signals:** none flagged in any run. **Cost of the pilot:** US$3.86.
+- **Number of runs: three, as planned.** The highest minus the lowest F1 at high effort is 0.000 for arm A and 0.017 for arm B, below the limit of 0.04.
+- **Effort: high for both arms.** Medium is not at least as good in both arms. Higher effort scored at least as well in both, which is what plan v0.3 expects.
+- **The failed run** (arm A, medium, run 2, dev-10). The API reported `schema_enforcement_failed`: the answer did not fit the answer format. Anthropic announced on 21 December that its 5.6 models no longer guarantee the format. The answer was billed, so the call was not repeated, and the two planted problems count as missed. It did not decide the effort: with both problems found, the mean at medium would be 0.9746, still below high. The same rule applies in the pretest and the test.
+- **Reading.** On these five sites arm A is ahead of arm B by about 0.09 in every run at high effort, so chance is a poor explanation here. These sites may still favour arm A, because a Claude model helped to create them. Identical scores do not prove that the same problems were found or missed each time; this was not checked.
+- **Next.** The next version of the plan records the effort, the number of runs and today's other decisions. Then arms A and B are final, and the pretest can start.
