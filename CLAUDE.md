@@ -79,12 +79,15 @@ the request did not name; or take a hard-to-undo step (delete, push, send).
 - `prompts/` — versioned prompts: the shared rubric (`rubric_vX.Y.md`; the
   current one is set in `src/rubric.py`) and each arm's system prompt.
 - `src/arms/` — the arms and the shared finding schema:
-  `python -m src.arms.arm_a dev-01` (paid API call; key file named by 
-   ICEBERG_ENV_FILE, set only in the terminal for paid runs)
+  `python -m src.arms.arm_a dev-01` (Anthropic) and
+  `python -m src.arms.arm_b dev-01` (OpenAI), with `--effort medium|high`
+  (default high) and `--run N` for numbered runs (paid API calls; key file
+  named by ICEBERG_ENV_FILE, set only in the terminal for paid runs)
 - `src/baseline/` — rule-based baseline, R4–R6 only, no API call:
   `python -m src.baseline.run dev-01`
 - `src/scoring/` — scores arm runs against answer keys kept outside the
-  repository: `python -m src.scoring.score --keys <folder> --arm A`
+  repository: `python -m src.scoring.score --keys <folder> --arm A`;
+  several runs: add `--run-numbers 1 2 3 --effort high`
   (Nick runs it on real keys; tests use made-up keys only)
 - `src/checker/` — checks a writer's test-site packages, codes only on
   screen: `python -m src.checker.check "<package folder>"`

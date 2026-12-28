@@ -1,7 +1,7 @@
 """Arm A: one Anthropic agent (plan: "The three arms").
 
 Usage, from the repository root:
-    python -m src.arms.arm_a dev-01 dev-02
+    python -m src.arms.arm_a dev-01 dev-02 [--effort medium|high] [--run N]
 
 One model call per site: the system prompt (goal, reasons, completion
 criteria) plus the rubric, and the site's evidence bundle with its banner
@@ -13,6 +13,10 @@ Nothing is retried or repaired here: an invalid answer is a schema failure, a
 refusal or a cut-off answer is recorded as such (the SDK's own retries on
 network errors are the only retries). No refusal fallback to another model:
 that would mix model versions within an arm.
+
+--run N numbers a run that the plan sets in advance (pilot, pretest, test). The
+number goes into the log, and a numbered run that already has its answer is
+never started again. Without --run the log has no number.
 
 The API key (ANTHROPIC_API_KEY) is read from the key file named by the
 environment variable ICEBERG_ENV_FILE, outside the project folder, and never
@@ -30,13 +34,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from src.arms.findings import SCHEMA, SCHEMA_VERSION, SchemaFailure, validate
+from src.arms.labels import split_of
 from src.bundle.bundle import BUNDLES_DIR
 from src.capture.capture import REPO
 from src.rubric import RUBRIC_FILE, RUBRIC_VERSION  # the one rubric all arms read
 
 ARM = "A"
 MODEL = "claude-sonnet-5-6"  # one fixed version, chosen 26 December (plan: "Models chosen")
-EFFORT = "high"  # set explicitly; recorded in every log
+EFFORT = "high"  # the default, set explicitly; recorded in every log
+EFFORTS = ["medium", "high"]  # the two the pilot compares
+MAX_TRIES = 3  # protocol, section 6: after three tries without an answer the run counts as failed
 MAX_TOKENS = 64_000  # thinking counts toward it; the prompt states this limit
 PROMPT_FILE = REPO / "prompts" / "arm_a_v0.1.md"
 PROMPT_VERSION = "arm_a@v0.1"
@@ -98,7 +105,7 @@ def user_content(bundle_text: str, png: bytes) -> list[dict]:
     ]
 
 
-def run_site(client, site_id: str) -> Path:
+def run_site(client, site_id: str, effort: str = EFFORT, run: int | None = None) -> Path:
     """One Arm A call for one site; writes and returns the log file."""
     import anthropic  # here, so importing this module never touches the SDK client
 
@@ -109,10 +116,11 @@ def run_site(client, site_id: str) -> Path:
         "arm": ARM,
         "site_id": site_id,
         "dataset": "synthetic",
-        "split": "dev" if site_id.startswith("dev-") else "unknown",
+        "split": split_of(site_id),
+        "run_number": run,  # None: not one of the numbered runs
         "model_requested": MODEL,
         "model_served": None,
-        "effort": EFFORT,
+        "effort": effort,
         "thinking": "adaptive",
         "max_tokens": MAX_TOKENS,
         "prompt": {"version": PROMPT_VERSION, "sha256": _sha256(PROMPT_FILE)},
@@ -142,7 +150,7 @@ def run_site(client, site_id: str) -> Path:
             max_tokens=MAX_TOKENS,
             system=system_prompt(),
             thinking={"type": "adaptive"},
-            output_config={"effort": EFFORT, "format": {"type": "json_schema", "schema": SCHEMA}},
+            output_config={"effort": effort, "format": {"type": "json_schema", "schema": SCHEMA}},
             messages=[{"role": "user", "content": user_content(bundle_text, png)}],
         ) as stream:
             message = stream.get_final_message()
@@ -230,15 +238,55 @@ def _write(record: dict, path: Path, t0: float) -> Path:
     return path
 
 
+def has_answer(log: dict) -> bool:
+    """Whether the call returned an answer, good or bad. Such a run is complete
+    and never repeated (protocol, section 6). Token counts are saved as soon as
+    an answer arrives, so they also show an answer our code then failed to read."""
+    return log.get("outcome") in ("ok", "schema_failure", "refusal", "truncated") or log.get("usage") is not None
+
+
+def run_settings(effort: str, model: str = MODEL) -> dict:
+    """What makes two numbered runs the same run, besides arm, site and number."""
+    return {"model": model, "effort": effort, "prompt": _sha256(PROMPT_FILE), "rubric": _sha256(RUBRIC_FILE)}
+
+
+def check_numbered_run(arm: str, sites: list[str], run: int, settings: dict) -> None:
+    """Stop, before any call, if a site already has its answer for this run
+    number, or has used up its tries. All sites are checked first, so a command
+    either starts completely or costs nothing."""
+    problems = [f"{site}: named more than once" for site in sorted({s for s in sites if sites.count(s) > 1})]
+    for site in dict.fromkeys(sites):
+        tries = 0
+        for path in sorted((RUNS_DIR / site).glob("*.json")):
+            try:
+                log = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                problems.append(f"{site}: {path.name} cannot be read, and it could be this run")
+                continue
+            made_with = {"model": log.get("model_requested"), "effort": log.get("effort"),
+                         "prompt": (log.get("prompt") or {}).get("sha256"),
+                         "rubric": (log.get("rubric") or {}).get("sha256")}
+            if (log.get("arm"), log.get("run_number")) != (arm, run) or made_with != settings:
+                continue
+            if has_answer(log):
+                problems.append(f"{site}: already complete ({path.name})")
+            else:
+                tries += 1
+        if tries >= MAX_TRIES:
+            problems.append(f"{site}: {tries} tries without an answer, so this run counts as failed")
+    if problems:
+        sys.exit(f"Run {run} of arm {arm} not started, nothing was sent:\n  " + "\n  ".join(problems))
+
+
 ENV_FILE_VAR = "ICEBERG_ENV_FILE"
 
 
-def read_api_key() -> str:
-    """ANTHROPIC_API_KEY from the key file named by ICEBERG_ENV_FILE, kept outside
-    the project folder. No fallback to a .env anywhere, and the process
-    environment is neither read for the key nor written to, so the key in use
-    is always the one in that file. Messages name the variable only: never a
-    path or a value."""
+def read_api_key(name: str = "ANTHROPIC_API_KEY") -> str:
+    """The key called `name` from the key file named by ICEBERG_ENV_FILE, kept
+    outside the project folder. Each arm asks only for its own key. No fallback
+    to a .env anywhere, and the process environment is neither read for the key
+    nor written to, so the key in use is always the one in that file. Messages
+    name the variable only: never a path or a value."""
     from dotenv import dotenv_values
 
     where = os.environ.get(ENV_FILE_VAR)
@@ -254,11 +302,11 @@ def read_api_key() -> str:
     if not path.is_file():
         sys.exit(f"{ENV_FILE_VAR} is set, but there is no file at that path.")
     try:
-        key = dotenv_values(path).get("ANTHROPIC_API_KEY")
+        key = dotenv_values(path).get(name)
     except OSError:
         sys.exit(f"The file named by {ENV_FILE_VAR} could not be read.")  # the OS error would show the path
     if not key:
-        sys.exit(f"ANTHROPIC_API_KEY not found or empty in the file named by {ENV_FILE_VAR}.")
+        sys.exit(f"{name} not found or empty in the file named by {ENV_FILE_VAR}.")
     return key
 
 
@@ -284,15 +332,30 @@ def summarize(path: Path) -> None:
         print(f"  {f['issue_type']}  {json.dumps(f['location'], ensure_ascii=False)}  {f['confidence']}")
 
 
-if __name__ == "__main__":
+def run_number(text: str) -> int:
+    """For --run: a whole number from 1."""
+    if not text.isdecimal() or int(text) < 1:
+        raise argparse.ArgumentTypeError("must be a whole number, 1 or higher")
+    return int(text)
+
+
+def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Run Arm A on evidence bundles.")
     parser.add_argument("sites", nargs="+", help="site ids, e.g. dev-01 dev-02")
-    args = parser.parse_args()
+    parser.add_argument("--effort", choices=EFFORTS, default=EFFORT, help=f"default {EFFORT}")
+    parser.add_argument("--run", type=run_number, metavar="N", help="number of a run set in advance by the plan")
+    args = parser.parse_args(argv)
+    if args.run is not None:
+        check_numbered_run(ARM, args.sites, args.run, run_settings(args.effort))
     client = make_client()
     exit_code = 0
     for site in args.sites:
-        out = run_site(client, site)
+        out = run_site(client, site, effort=args.effort, run=args.run)
         summarize(out)
         if json.loads(out.read_text(encoding="utf-8"))["outcome"] != "ok":
             exit_code = 1
-    sys.exit(exit_code)
+    return exit_code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -24,6 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from src.arms.findings import SCHEMA_VERSION, SchemaFailure, validate
+from src.arms.labels import split_of
 from src.baseline.rules import find_all
 from src.baseline.table import TABLE_FILE, TABLE_VERSION, TableError, load_table, sha256_file
 from src.bundle.bundle import BUNDLES_DIR
@@ -94,7 +95,7 @@ def run_site(site_id: str) -> Path:
         "arm": ARM,
         "site_id": site_id,
         "dataset": "synthetic",
-        "split": "dev" if site_id.startswith("dev-") else "unknown",
+        "split": split_of(site_id),
         # Rule-based: no model, no prompt, no tokens.
         "model_requested": None, "model_served": None, "effort": None, "thinking": None, "max_tokens": None,
         "prompt": None,

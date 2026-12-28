@@ -59,16 +59,17 @@ python -m pytest tests/ -q
 
 On macOS or Linux, activate with `source .venv/bin/activate`.
 
-The tests are offline and free (461 passed on 26 December 2026). A
-run of an arm calls the Anthropic API and costs money. It needs an
-API key in a key file kept outside the project folder. In the terminal
-where you run paid commands, set the environment variable
-`ICEBERG_ENV_FILE` to that file's full path (a small helper script kept
-outside the project can do this). The file holds one line,
-`ANTHROPIC_API_KEY=...` (see `.env.example`). Without the variable,
-Arm A stops with a message. The steps are run as modules: `src.generator.build`,
-`src.capture.capture`, `src.bundle.bundle`, `src.arms.arm_a` and
-`src.scoring.score`.
+The tests are offline and free (613 passed on 28 December 2026). A
+run of an arm calls the Anthropic API (Arm A) or the OpenAI API (Arm B)
+and costs money. It needs an API key in a key file kept outside the
+project folder. In the terminal where you run paid commands, set the
+environment variable `ICEBERG_ENV_FILE` to that file's full path (a
+small helper script kept outside the project can do this). The file holds one line per
+provider, `ANTHROPIC_API_KEY=...` and `OPENAI_API_KEY=...` (see
+`.env.example`). Each arm reads only its own key and stops with a
+message if it is missing. The steps are run as modules: `src.generator.build`,
+`src.capture.capture`, `src.bundle.bundle`, `src.arms.arm_a`,
+`src.arms.arm_b` and `src.scoring.score`.
 
 ## What is private, and why
 Answer keys, held-out test material and per-site specs are kept
