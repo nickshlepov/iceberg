@@ -7,13 +7,15 @@
       "Bash(git log *)",
       "Bash(.venv/Scripts/python.exe -m pytest tests/*)"
     ],
-    "deny": [
+        "deny": [
       "Read(./.env)",
       "Edit(./.env)",
       "Read(./runs/scores/**)",
       "Read(./runs/municipal/**)",
       "Read(./.claude/settings.local.json)",
-      "Bash(git * --output*)"
+      "Bash(git * --output*)",
+      "Edit(/tests/**)",
+      "Edit(/.claude/**)"
     ]
   }
 }

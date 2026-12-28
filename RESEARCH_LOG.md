@@ -1183,3 +1183,13 @@ Run by Nick in his own terminal under the rules above: dev-03 alone first (an en
 - **Checks.** The engineer sent a made-up site called `pre-07` through every existing step, from the generator to the checker; all of them accept the name. The 461 offline tests passed before the last wording changes.
 - **Not checked.** Arm B does not exist yet, so nothing was tried with it.
 - **Next.** Arm B: the engineer's plan, the build, one paid test site, the 19 development sites, then the pilot checks on dev-10 to dev-14. The pretest starts only after that.
+
+### 2026-12-27, 19:06 — The tests are locked for the engineer, and the lock was tested
+
+- **Why.** The rule "never weaken a test" was only written down. The engineer (an AI model) could still edit the tests that check its own work. The researcher asked for a technical lock before any code for arm B is written, after reading Anthropic's post "Rethinking Claude Code best practices" (claude.dev, 16 December 2026). A check of the project settings showed that no such lock existed.
+- **What was added (by the researcher, by hand).** Two deny rules in `.claude/settings.json`: no edits in `tests/`, and none in `.claude/`, so that the lock itself cannot be edited away.
+- **Test.** In a new session, the engineer really attempted four harmless edits: change a test, create a file in `tests/`, change the settings file, and change a test through the shell. All four were refused. The first three refusals name the permission settings. The shell attempt was repeated while the researcher watched: no question appeared, and the screen said "rule from shared project settings". No file in `tests/` changed.
+- **Rule for new tests (researcher).** The lock is never lifted to add or change tests: a lock that is opened whenever it is in the way is not a lock. The engineer writes new tests, and new versions of old ones, in `tests_new/`. The researcher moves them into `tests/` after his approval, and then the full test run is repeated. `CLAUDE.md` says so.
+- **Limits.** The deny rules do not reliably stop a script that writes the files itself, and this was not tested. PowerShell was not tested either. The second guard is that such a script needs the researcher's permission, and that `git status` shows any change in `tests/` before a commit. The lock works only when the engineer is started from the project's main folder.
+- **Not checked.** The two commands for running tests from `tests_new/`; the folder does not exist yet.
+- **Next.** Arm B.

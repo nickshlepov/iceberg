@@ -90,6 +90,7 @@ the request did not name; or take a hard-to-undo step (delete, push, send).
   screen: `python -m src.checker.check "<package folder>"`
   (Nick runs it on real packages; tests use made-up packages only)
 - `tests/` — `python -m pytest tests/ -v` (never calls the API)
+- `tests_new/` — proposed tests, waiting for Nick's approval
 - `runs/` — outputs; `runs/captures/`, `runs/bundles/`, `runs/arms/`,
   `runs/generated/`, `runs/reports/`, `runs/scores/`, `runs/municipal/` and
   `runs/engineer-private/` are not committed.
@@ -131,6 +132,12 @@ the request did not name; or take a hard-to-undo step (delete, push, send).
   what it can reach.
 - Never weaken a test, the rubric, a prompt or `CLAUDE.md` to make your own
   work pass. If a check seems wrong, stop and ask.
+- `tests/` and `.claude/` are locked by deny rules. Never try to get around
+  the lock, also not with a script or a shell command. New tests, and new
+  versions of existing tests, go in `tests_new/` under the same file name
+  they will have in `tests/`. Say in your report which file is new and which
+  replaces an old one, and why. Nick moves them into `tests/` after his
+  approval.
 
 ## Commands
 Run everything from the repository root, with the project venv active.
