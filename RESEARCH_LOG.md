@@ -1249,3 +1249,14 @@ Run by Nick in his own terminal under the rules above: dev-03 alone first (an en
 - **Findings about a single municipality (researcher).** The steps for private notice, the privacy commissioner and later naming are removed. What happens with such findings is not decided and not part of the plan. Public results name nobody, as before.
 - **Version check.** A new reader compared the draft with plan v0.3, the protocol and this log: 20 points, three of them blocking (a gap between the approval and the first pretest site, sampling rules that could still change after the draw, and a public seed that would have revealed the sample). All were addressed. The corrected text was not read again by a new reader.
 - **Next.** The step-by-step guide for the pretest, then the first pretest site.
+
+### 2026-12-30, 10:11 — Pretest set complete: ten unseen sites; its private log is closed
+
+- **What exists.** Ten new synthetic sites, pre-01 to pre-10, written on 29 and 30 December and built on the same days. Each was written by a model from a third company, checked by the package checker, read by a model from a fourth company, accepted, built, captured and bundled. All ten were created at the first attempt. No arm has judged any of them yet.
+- **The private log is closed.** The researcher kept a time-stamped log of every step. It is not changed any more. Its SHA-256 fingerprint is
+  `91FABCE52D97C0F412747214289BE00ED0112673381C5AF85A596567147B03BC`.
+  It is recorded here before the first arm runs, so that it can be shown later that nothing was adjusted to the scores.
+- **Kept apart.** The research partner has seen no text, key, design or finding of these sites. During the work it was told the step reached, the numbers of open checker lines and a few overall counts. An access test on 29 December showed that it can open only the folder for the engineer's reports. The engineer saw the site files, never the keys.
+- **Memory of the models.** The writer model keeps a memory between chats, which was not known before. It was therefore cleared before each batch of five sites, after its data had been saved. The reader model read every site in a new private chat with its memory switched off.
+- **One change to the procedure.** The writer first answered open checker points without giving reasons. From the fourth site on, it was asked for one sentence of reason per point, and it gave the reasons for the first three sites afterwards. It changed nothing in any site as a result. The frozen brief was not changed.
+- **Next.** Baseline, arm A and arm B judge the ten sites, three runs per arm at high effort. The scores are opened once, after all runs. The better mean F1 decides about arm C: above 0.95 it is not built.
