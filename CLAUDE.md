@@ -1,9 +1,9 @@
 # ICEBERG — notes for Claude Code
 
 ## What this project is
-Applied AI research by Nick Shlepov. Question: do models from two companies,
-working together, judge a website's privacy practices better than either of
-them alone? v0 covers privacy only. The research plan in `plan/` is the
+Applied AI research by Nick Shlepov. Question: how well does one AI agent
+judge a website's privacy practices, does it beat a simple rule script, and
+do two companies' models agree? v0 covers privacy only. The research plan in `plan/` is the
 reference for every method decision; if code and plan disagree, ask, don't
 guess.
 
@@ -108,11 +108,9 @@ the request did not name; or take a hard-to-undo step (delete, push, send).
   test-set material: test specs, answer keys, drafts or reviewer notes on
   either, generated test sites, and their captures or bundles. The same goes
   for any private folder outside the repository, even when given its path.
-- Pretest sites are the one exception to the rule above. In a session that
-  Nick opens for this purpose only, you may read the spec of a pretest site
-  (`pre-01` to `pre-10`), build it, capture it and make its bundle. Never its
-  answer key, design table, writer's log, reader's reply or checker file. Do
-  not judge or mention its privacy content; say only whether it can be built.
+- The pretest is done (30 December 2026), so its exception has ended: the
+  rule above now covers all pretest material too, until the test results are
+  final.
   Never write anything about a pretest or test site into `runs/reports/`, a
   committed file, or a memory or notes file of your own. Such notes go to
   `runs/engineer-private/` only.

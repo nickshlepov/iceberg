@@ -2,30 +2,33 @@
 
 *What's below the waterline?*
 
-Applied AI research: do AI models from two companies, working
-together, judge a website's privacy practices better than either of
-them alone?
+Applied AI research: how well does one AI agent judge a website's
+privacy practices, does it beat a simple rule script, and do two
+companies' models agree?
 
 **Status:** work in progress; the current research plan is in `plan/`.
-No results yet. Built so far: a generator for fictional test sites
-with planted issues, an offline capture step, a deterministic strict
-scorer, a rule-based baseline, a checker for test-site packages, and
-the first single agent (Arm A), run on 19 fictional development sites.
-Next: the second single agent (Arm B), a pretest that decides whether
-the collaboration (Arm C) is built, a held-out test set, then a
+Built so far: a generator for fictional test sites with planted
+issues, an offline capture step, a deterministic strict scorer, a
+rule-based baseline, a checker for test-site packages, and two single
+agents, one from Anthropic (Arm A) and one from OpenAI (Arm B). Until
+30 December 2026 the question was whether the two models judge better
+together. A pretest showed almost no room for improvement on sites of
+this kind, so the collaboration (Arm C) was not built and that
+question is not tested; the plan explains why. No test results yet.
+Next: a capture mode for real websites, a held-out test set, then a
 pre-registered sample of Ontario municipal websites. Only fictional
 organisations have been assessed so far.
 
 ## Approach
-- Three arms: one Anthropic agent (A), one OpenAI agent (B), and their
-  collaboration (C: judgment, challenge, decision, in both
-  directions, built only if a pretest shows that it has room to do
-  better); plus a rule-based reference baseline.
+- Two arms: one Anthropic agent (A) and one OpenAI agent (B), with the
+  same instructions, rubric and evidence; plus a rule-based reference
+  baseline.
 - Data: fictional test sites with planted issues, the OPP-115 corpus,
   and a random sample of Ontario municipal websites, with the
   sampling method fixed before the first sample is drawn.
 - Main metric: pooled F1 with strict matching (right type and right
-  location), a 0.05 margin, a cost limit and a 20% false-signal limit.
+  location), described with 95% intervals and without a hypothesis
+  test; a 20% false-signal limit.
 - Scoring by a deterministic script against answer keys fixed in
   advance. Decoys check that the arms do not report non-issues.
 - The plan will be pre-registered on OSF and GitHub before any test

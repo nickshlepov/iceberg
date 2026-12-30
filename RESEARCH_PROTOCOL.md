@@ -1,10 +1,10 @@
-# ICEBERG research protocol, version 1.2
+# ICEBERG research protocol, version 1.3
 
 How ICEBERG keeps its results honest. Written 18 December 2026 by Nick Shlepov, the researcher. It describes commitments made before any test result exists. Changes are made only by the researcher and are recorded in [RESEARCH_LOG.md](RESEARCH_LOG.md), which is append-only.
 
 ## 1. The question and the arms
 
-Do models from two companies, working through independent judgment, challenge and decision, judge a website's privacy practices better than either model alone? Arm A is one Anthropic agent. Arm B is one OpenAI agent with the same instructions and evidence. Arm C is their collaboration: one judges, the other challenges, and the first decides what is disputed. It runs in both directions. Arm C is built only if a pretest shows that it has room to do better than one agent. A rule-based baseline covers the tracking and banner rules only. The hypotheses and the pass rule are in the research plan in `plan/`.
+How well does one AI agent judge a website's privacy practices, does it beat a simple rule script, and do two companies' models agree? Arm A is one Anthropic agent. Arm B is one OpenAI agent with the same instructions and evidence. A rule-based baseline covers the tracking and banner rules only. No hypothesis is tested; results are described with intervals. Until 30 December 2026 the question was whether the two models judge better together (arm C). By a rule fixed in advance, a pretest decided that arm C is not built, so that question is not tested. The metrics and limits are in the research plan in `plan/`.
 
 ## 2. The rubric decides
 
@@ -28,7 +28,7 @@ The baseline's rule table is written from a general list, not from the developme
 
 ## 6. Runs
 
-- A first pass is one run per site. A run is repeated only when a call returned no answer. If arm C has several steps, only the step without an answer is repeated. After three tries without an answer the run counts as failed. One try means one start of the command. A completed run, a refusal, a schema failure or a truncated answer is never repeated.
+- A first pass is one run per site. A run is repeated only when a call returned no answer. After three tries without an answer the run counts as failed. One try means one start of the command. A completed run, a refusal, a schema failure or a truncated answer is never repeated.
 - There are two exceptions, both on development sites only and both before the pretest: a new rubric version, and a new model version. Every site may then be run once more. The reason is logged first, and the earlier results stay on record and are never mixed with the new ones.
 - Runs that the research plan sets in advance are not repeats: the three runs per pretest site and per test site, and the pilot's checks of noise and effort on development sites.
 - Paid runs are started by the researcher himself, one step at a time, under a spending cap.
@@ -39,7 +39,7 @@ The baseline's rule table is written from a general list, not from the developme
 - The development set and the test set are authored separately. Shuffling one pool was rejected: the sites are authored, not sampled, and shuffling would blur the different authors of the two sets.
 - Some development sites are held out from all tuning, chosen in advance, as an internal check.
 - Any tuning is done on development sites only, never on pretest or test sites.
-- The pretest is 10 sites, written and checked in the same way as the test sites. It decides one thing only, by a rule fixed before any of them exists: whether arm C is built. No arm, prompt, setting or brief is changed because of it, and no pretest site moves into the test set. Before any work on arm C, all pretest material, including the engineer's notes, is moved out of the project.
+- The pretest was 10 sites, written and checked in the same way as the test sites. It decided one thing only, by a rule fixed before any of them existed: arm C is not built (30 December 2026). No arm, prompt, setting or brief is changed because of it, and no pretest site moves into the test set.
 - The making of the pretest and test sites is recorded in private logs. Each is sealed with a fingerprint in the research log when it is closed, and opened after the test results are final.
 - The test set is frozen with a recorded hash of its private folder before any arm sees it.
 - A municipal sample is the real-world check. A development score is never read as a prediction of a test score.
@@ -65,3 +65,4 @@ A design document may be sent to an independent reviewer, a fresh agent that has
 - Version 1, 18 December 2026: first version.
 - Version 1.1, 26 December 2026: the question and the arms follow research plan v0.2. Section 6 now has the two exceptions. The one for a new rubric version was written down after the rerun of 25 December, which had not followed the old wording; see the log entry of 25 December, 13:00. The one for a new model version was written before the rerun it allows. Section 6 also describes runs planned in advance, and sections 7 and 9 were corrected.
 - Version 1.2, 26 December 2026: the pretest and the private logs, following research plan v0.3. Written before any pretest or test site exists. Sections 6 and 8 were corrected to match the plan.
+- Version 1.3, 30 December 2026: the question and the arms follow research plan v0.5, after the pretest. The rules for arm C were removed because it is not built.
