@@ -1260,3 +1260,20 @@ Run by Nick in his own terminal under the rules above: dev-03 alone first (an en
 - **Memory of the models.** The writer model keeps a memory between chats, which was not known before. It was therefore cleared before each batch of five sites, after its data had been saved. The reader model read every site in a new private chat with its memory switched off.
 - **One change to the procedure.** The writer first answered open checker points without giving reasons. From the fourth site on, it was asked for one sentence of reason per point, and it gave the reasons for the first three sites afterwards. It changed nothing in any site as a result. The frozen brief was not changed.
 - **Next.** Baseline, arm A and arm B judge the ten sites, three runs per arm at high effort. The scores are opened once, after all runs. The better mean F1 decides about arm C: above 0.95 it is not built.
+
+### 2026-12-30, 10:52 — Pretest scored: both arms above 0.95, arm C is not built
+
+- **What was done.** The baseline judged the ten pretest sites once, arms A and B three times each at high effort: 70 runs, none failed, none repeated. The scores were opened by the researcher after all runs were finished. The ten sites hold 54 planted problems.
+
+| | F1, runs 1 / 2 / 3 | Mean F1 | Found | False alarms | Missed | False-signal rate | Cost, 30 runs |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Arm A | 0.9811 / 0.9811 / 0.9811 | **0.9811** | 52 in each run | 0 | 2 in each run | 0.00 | US$3.1058 |
+| Arm B | 0.9907 / 0.9907 / 0.9907 | **0.9907** | 53 in each run | 0 | 1 in each run | 0.00 | US$1.9585 |
+
+- **Baseline** (only issue types R4 to R6, 19 planted problems): precision 1.00, recall 0.47, F1 0.6429; 9 found, 0 false alarms, 10 missed. This is a subset, so it is not directly comparable with the table.
+- **Decision, by the rule fixed before the pretest.** The better mean F1 is 0.9907, above 0.95: **arm C is not built.** Arm A alone would have led to the same decision. H1 and H2 are reported as "not tested", not as "not supported". The result does not show that several agents do not help. It shows that on sites of this kind a single agent leaves too little room for the lead of 0.05 that H1 asks for.
+- **Home advantage, comparison fixed on 29 December.** The lead of arm A over arm B was 0.046 on the 19 development sites and 0.087 on the five pilot sites. On the pretest it is −0.010: arm B is ahead. By the plan's wording this is a sign of a home advantage of arm A on the development sites. It is not a proof: the difference on the pretest is one planted problem out of 54, and both arms scored higher here, so these sites may also be easier.
+- **Open checker points.** The writer had rejected all open points of the package checker and the reader (20 in total). Neither arm raised a false alarm in any run, so the arms give no sign that a problem is missing from the answer keys. This is not a proof either: both could have overlooked the same thing.
+- **Limits.** Both arms are close to the highest possible score, and the test sites follow the same recipe, so the test may show little difference between them. Identical scores do not prove that the same problems were missed each time; this was not checked. All sites are synthetic. Nothing here says how well the arms work on real websites, where the capture comes first.
+- **Nothing else changes.** No arm, prompt, setting, rubric or brief is changed because of this result, and no pretest site moves into the test set.
+- **Next.** The capture of real websites, with its check on 10 real sites before the freeze.
