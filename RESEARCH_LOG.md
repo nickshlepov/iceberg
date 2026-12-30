@@ -1300,3 +1300,13 @@ Run by Nick in his own terminal under the rules above: dev-03 alone first (an en
 - **Other decisions (researcher).** One extra visit per site to prepare the sheet. The installed Chrome, in a visible window, with an empty temporary profile and its protection switched on. One slow scroll to the bottom of the home page in every visit. A `robots.txt` that does not exist or is refused counts as no restriction; a server error counts as not readable. The engineer may see the captures of the practice sites. Captures of a gate round are shown to him only after the researcher has judged that round, and only if a repair is needed.
 - **Protocol 1.3, README and `CLAUDE.md`** follow research plan v0.5: the new question, two arms, the pretest as done. In `CLAUDE.md` the exception that let the engineer work with pretest sites has ended, so all pretest material is closed to him until the test results are final.
 - **Next.** Changes to the research plan that follow from the engineer's plan are collected in one new version before the draw. Then the capture is built on local pages, step by step.
+
+### 2026-12-30, 18:03 — Writing of the test set has begun: batch 1 of 6
+
+- **What was done.** The first five of the 30 test sites were written, checked by the script, read by the independent reader and accepted. No site had to be replaced. The brief, the reader prompt and the checker specification are the frozen versions of 25 December, the same as for the pretest.
+- **Nothing is built.** The work on a test site stops when it is accepted. The engineer gets no test site before the freeze of arms A and B and of the research plan (version 1.0). No arm and no baseline has seen one.
+- **Memory of the writer model.** Its data was saved and its memory was cleared before the batch. Asked afterwards, it reported that it had nothing stored from earlier chats except the researcher's first name. This is the model's own statement, not a proof.
+- **Decision (researcher): the reader.** The model that read the pretest sites also reads all 30 test sites, so that both sets are checked in the same way. Plan v0.5 had left this open.
+- **Records.** Everything about the content of the sites is in a private log. It is closed when the last test site is built, and its fingerprint is then published, as the plan says.
+- **Target dates (researcher).** The whole project is to be finished by 20 April 2027, and by 30 April at the latest. This includes the demo, which the plan has in May. The next version of the plan takes this over.
+- **Next.** The capture of real websites is built on local pages, step by step. The other test sites are written beside it.
