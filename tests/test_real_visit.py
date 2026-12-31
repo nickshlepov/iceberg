@@ -205,11 +205,22 @@ def test_waits_for_a_slow_script_and_what_it_loads(web):
 def test_page_that_never_settles(web, body):
     web.add(TOWN, "/", body)
     web.script(TRACKER, "/endless.js", wait=15)
-    with web.visit(Limits(quiet=1, minimum=1, maximum=3)) as visit:
+    # Quiet time well above the 0.3 seconds, so a busy computer changes nothing.
+    with web.visit(Limits(quiet=2, minimum=1, maximum=6)) as visit:
         visit.open(web.url())
     waited = visit.record["settling"][0]
-    assert not waited["settled"] and 3 <= waited["seconds"] < 6
+    assert not waited["settled"] and 6 <= waited["seconds"] < 9
     assert waited["still_loading"] == ([f"http://{TRACKER}/endless.js"] if "endless" in body else [])
+
+
+def test_quiet_time_starts_when_a_slow_page_arrives(web):
+    # The server answers later than the quiet time; the page then needs a moment.
+    web.add(TOWN, "/", f"<script>setTimeout(() => fetch('http://{LATE}:PORT/x', {{mode: 'no-cors'}}), 500)</script>", wait=3)
+    web.add(LATE, "/x")
+    with web.visit(Limits(quiet=2, minimum=1, maximum=15)) as visit:
+        visit.open(web.url())
+    assert LATE in hosts_of(visit.record)
+    assert visit.record["settling"][0]["settled"] and visit.record["settling"][0]["seconds"] >= 5
 
 
 def test_repeated_signals_to_a_known_domain_do_not_count(web):

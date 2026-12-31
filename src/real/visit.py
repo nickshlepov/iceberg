@@ -32,7 +32,7 @@ from playwright.sync_api import Error, sync_playwright
 
 from src.real.domains import OWN, SiteDomains
 
-VISIT_VERSION = "real-0.1.0"
+VISIT_VERSION = "real-0.1.1"  # 0.1.1: quiet time starts again when loading ends
 
 # Playwright starts Chrome with a list of switched-off features. This is the
 # same list (1.63.0) without ThirdPartyStoragePartitioning, which separates the
@@ -161,7 +161,7 @@ class Visit:
         self._context.on("page", lambda p: self._extra_pages.append(p))
         self._context.on("request", self._on_request)
         self._context.on("response", self._on_response)
-        self._context.on("requestfinished", lambda r: self._loading.pop(r, None))
+        self._context.on("requestfinished", self._loading_ended)
         self._context.on("requestfailed", self._on_failed)
         self.page.on("websocket", lambda ws: self._add_request(ws.url, "websocket", "page"))
         self.page.on("download", lambda d: self.record["refused_downloads"].append(_place(d.url)))
@@ -314,8 +314,14 @@ class Visit:
         if response.status >= 400:
             self._not_loaded(response.request, f"HTTP {response.status}")
 
+    def _loading_ended(self, request):
+        # The quiet time starts again here. Otherwise a page whose server took
+        # long to answer would count as settled the moment it arrives.
+        if self._loading.pop(request, None):
+            self._last_new = time.monotonic()
+
     def _on_failed(self, request):
-        self._loading.pop(request, None)
+        self._loading_ended(request)
         self._not_loaded(request, request.failure or "failed")
 
     def _not_loaded(self, request, why: str):
