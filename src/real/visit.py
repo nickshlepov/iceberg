@@ -1,0 +1,365 @@
+"""One visit to a real website in a fresh Chrome: open, settle, scroll, record.
+
+There is no command here; the "look" and "capture" programs will use it:
+
+    with Visit("https://...") as visit:
+        visit.open("https://...")   # loads the page and waits until it settled
+        visit.scroll()              # once to the bottom, then settles again
+    visit.record                    # what was seen; complete only after closing
+
+The visit listens and blocks nothing. It records every request the browser
+attributes to the page, its frames or its workers, and all cookies the browser
+holds. Cookie values and the part of an address after "?" are not kept: no
+finding needs them, and they can hold identifiers.
+
+It gives no verdict. Things that went wrong are listed; whether a capture is
+complete is decided elsewhere.
+
+Safety: the installed Chrome with its sandbox on, a visible window and an empty
+temporary profile that is deleted afterwards. The browser does not hide that it
+is automated.
+"""
+import json
+import os
+import shutil
+import tempfile
+import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from playwright.sync_api import Error, sync_playwright
+
+from src.real.domains import OWN, SiteDomains
+
+VISIT_VERSION = "real-0.1.0"
+
+# Playwright starts Chrome with a list of switched-off features. This is the
+# same list (1.63.0) without ThirdPartyStoragePartitioning, which separates the
+# storage of outside companies per website: an ordinary visitor has it on.
+# Chrome obeys the last such list; check_command_line() looks at the result.
+FEATURES_OFF = [
+    "AvoidUnnecessaryBeforeUnloadCheckSync", "DestroyProfileOnBrowserClose",
+    "DialMediaRouteProvider", "GlobalMediaControls", "HttpsUpgrades", "LensOverlay",
+    "MediaRouter", "PaintHolding", "BlockOriginHeaderModificationOnRedirect", "Translate",
+    "AutoDeElevate", "OptimizationHints",
+]
+MUST_STAY_ON = "ThirdPartyStoragePartitioning"
+SANDBOX = True
+
+TICK_SECONDS = 0.25  # how often cookies are looked at while waiting
+SCROLL_PAUSE_SECONDS = 0.4
+MAX_SCROLL_STEPS = 100  # a page that grows forever must not hold the visit
+
+WEB = ("http", "https", "ws", "wss")
+MUST_LOAD = ("script", "document")  # document: the page itself or a frame
+
+
+class VisitRefused(Exception):
+    """The visit must not start; the message says why."""
+
+
+@dataclass(frozen=True)
+class Limits:
+    """A page has settled when, for `quiet` seconds, no new outside domain and
+    no new cookie appeared and no script or frame was loading."""
+    quiet: float = 5
+    minimum: float = 10
+    maximum: float = 45
+
+
+def refuse_if_key_file_named() -> None:
+    """Unknown websites and API keys must not meet in one session. Looks only
+    at whether the variable exists, never at its value."""
+    if "ICEBERG_ENV_FILE" in os.environ:
+        raise VisitRefused("ICEBERG_ENV_FILE is set in this terminal; open a new terminal without it")
+
+
+def check_command_line(command_line: str) -> None:
+    """Refuse unless Chrome really runs as intended. Reads the command line
+    Chrome itself reports, so a change in Playwright cannot go unnoticed."""
+    if "--no-sandbox" in command_line:
+        raise VisitRefused("Chrome is running without its sandbox")
+    last = command_line.rsplit("--disable-features=", 1)
+    if len(last) == 2 and MUST_STAY_ON in last[1].split(" --")[0]:
+        raise VisitRefused(f"{MUST_STAY_ON} is switched off, unlike in ordinary Chrome")
+
+
+class Visit:
+    def __init__(self, home_url: str, confirmed: dict[str, str] | None = None,
+                 limits: Limits = Limits(), test_hosts: list[str] | None = None):
+        """test_hosts: for tests only. These names lead to this computer and
+        every other name to nowhere, so no test can reach the internet."""
+        self.domains = SiteDomains(home_url, confirmed)
+        self.limits = limits
+        self.test_hosts = test_hosts
+        self.phase = "before_click"  # the banner step changes it at the click
+        self.record = {
+            "visit_version": VISIT_VERSION,
+            "test": test_hosts is not None,  # a test visit can never pass as a real one
+            "browser": None,
+            "limits": asdict(limits),
+            "pages": [],            # one entry per opened page
+            "settling": [],         # one entry per wait
+            "arrivals": [],         # when each new outside domain and cookie appeared
+            "requests": [],
+            "cookies": [],
+            "not_loaded": [],       # scripts and frames that failed
+            "other_windows": [],    # windows the site opened; closed at once
+            "refused_downloads": [],
+            "not_explained": None,  # hosts only in Chrome's own list; None: no list
+            "profile_deleted": False,
+            "problems": [],         # technical failures
+        }
+
+    # --- start and end ---
+
+    def __enter__(self):
+        refuse_if_key_file_named()
+        self._folder = Path(tempfile.mkdtemp(prefix="iceberg-visit-"))
+        self._pw = self._context = None
+        try:
+            self._pw = sync_playwright().start()
+            self._launch()
+        except BaseException:
+            self._close()
+            raise
+        return self
+
+    def __exit__(self, kind, error, trace):
+        if error is not None:
+            self.record["problems"].append(f"stopped: {kind.__name__}")
+        self._close()
+
+    def _launch(self):
+        args = [
+            "--disable-features=" + ",".join(FEATURES_OFF),
+            f"--log-net-log={self._folder / 'connections.json'}",
+        ]
+        if self.test_hosts is not None:
+            rules = [f"MAP {h} 127.0.0.1" for h in self.test_hosts]
+            args.append("--host-resolver-rules=" + ", ".join(rules + ["MAP * ~NOTFOUND", "EXCLUDE 127.0.0.1"]))
+        # An ordinary but empty profile in our own folder, rather than
+        # Playwright's usual off-the-record context: closer to a visitor's
+        # browser, and we can check that it is deleted.
+        self._context = self._pw.chromium.launch_persistent_context(
+            self._folder / "profile", channel="chrome", headless=False,
+            chromium_sandbox=SANDBOX, accept_downloads=False, args=args,
+        )
+        first = self._context.pages[0]
+        first.goto("chrome://version")
+        check_command_line(first.locator("#command_line").inner_text())
+        self.record["browser"] = self._context.browser.version
+        self._context.grant_permissions([])  # grant nothing: every request is denied
+
+        self.page = self._context.new_page()
+        first.close()
+        self._opened = time.monotonic()
+        self._last_new = self._opened
+        self._loading, self._failed = {}, set()
+        self._seen_domains, self._seen_cookies, self._extra_pages = set(), set(), []
+        self._context.on("page", lambda p: self._extra_pages.append(p))
+        self._context.on("request", self._on_request)
+        self._context.on("response", self._on_response)
+        self._context.on("requestfinished", lambda r: self._loading.pop(r, None))
+        self._context.on("requestfailed", self._on_failed)
+        self.page.on("websocket", lambda ws: self._add_request(ws.url, "websocket", "page"))
+        self.page.on("download", lambda d: self.record["refused_downloads"].append(_place(d.url)))
+        self.page.on("crash", lambda _: self.record["problems"].append("the page crashed"))
+
+    def _close(self):
+        """Always runs. The profile is deleted even if the browser misbehaves."""
+        for thing, stop in ((self._context, "close"), (self._pw, "stop")):
+            try:
+                if thing is not None:
+                    getattr(thing, stop)()
+            except Exception as e:
+                self.record["problems"].append(f"browser did not close properly: {type(e).__name__}")
+        self.record["not_explained"] = self._not_explained()
+        for _ in range(20):  # Windows may hold files for a moment after Chrome ends
+            shutil.rmtree(self._folder, ignore_errors=True)
+            if not self._folder.exists():
+                break
+            time.sleep(0.25)
+        self.record["profile_deleted"] = not self._folder.exists()
+        if not self.record["profile_deleted"]:
+            self.record["problems"].append("the temporary profile could not be deleted")
+
+    # --- what a visit does ---
+
+    def open(self, url: str) -> dict:
+        """Load a page and wait until it has settled."""
+        self._start_wait()
+        entry = {"asked": _place(url), "arrived": None, "status": None, "error": None}
+        self.record["pages"].append(entry)
+        try:
+            # "commit": the page has begun to arrive. The rest of the waiting
+            # is ours, so the time limit covers slow pages too.
+            self.page.goto(url, wait_until="commit", timeout=self.limits.maximum * 1000)
+        except Error as e:
+            entry["error"] = e.message.splitlines()[0].split(" at http")[0]
+        self._wait("open", self.limits.minimum)
+        entry["arrived"] = _place(self.page.url)
+        return entry
+
+    def scroll(self) -> dict:
+        """One slow scroll to the bottom, as a visitor would, then settle
+        again: maps, videos and feeds often load only now."""
+        self._start_wait()
+        state, steps = None, 0
+        while steps < MAX_SCROLL_STEPS:
+            state = self.page.evaluate("""() => {
+                const e = document.scrollingElement || document.documentElement;
+                e.scrollBy({top: innerHeight * 0.8, behavior: "instant"});
+                return {pixels: Math.round(e.scrollTop),
+                        bottom: e.scrollTop + e.clientHeight >= e.scrollHeight - 2};
+            }""")
+            steps += 1
+            self._tick(SCROLL_PAUSE_SECONDS)
+            if state["bottom"]:
+                break
+        return {**state, **self._wait("scroll", 0)}
+
+    def settle(self, after: str) -> dict:
+        """Wait until the page has settled again, for example after a click."""
+        self._start_wait()
+        return self._wait(after, 0)
+
+    # --- settling ---
+
+    def _start_wait(self):
+        self._wait_from = self._last_new = time.monotonic()
+
+    def _wait(self, after: str, minimum: float) -> dict:
+        limits, start = self.limits, self._wait_from
+        while True:
+            self._tick(TICK_SECONDS)
+            now = time.monotonic()
+            settled = now - start >= minimum and now - self._last_new >= limits.quiet
+            if settled or now - start >= limits.maximum:
+                break
+        entry = {
+            "after": after,
+            "settled": settled,
+            "seconds": round(now - start, 1),
+            "still_loading": [] if settled else sorted({_place(r.url) for r in self._loading}),
+        }
+        self.record["settling"].append(entry)
+        return entry
+
+    def _tick(self, seconds: float):
+        """Let the browser work for a moment, then look at what changed."""
+        self.page.wait_for_timeout(seconds * 1000)
+        while self._extra_pages:
+            extra = self._extra_pages.pop()
+            self.record["other_windows"].append(_place(extra.url))
+            extra.close()
+        for c in self._context.cookies():
+            key = (c["name"], c["domain"], c["path"], c.get("partitionKey"))
+            if key not in self._seen_cookies:
+                self._seen_cookies.add(key)
+                self._arrived("cookie", c["name"])
+        self.record["cookies"] = self._cookies()
+        # A frame the page has removed will never finish loading.
+        for r in [r for r in self._loading if _frame_gone(r)]:
+            del self._loading[r]
+        if self._loading:
+            self._last_new = time.monotonic()
+
+    def _arrived(self, what: str, name: str):
+        self._last_new = time.monotonic()
+        self.record["arrivals"].append(
+            {"seconds": round(self._last_new - self._opened, 1), "what": what, "name": name})
+
+    # --- recording ---
+
+    def _source(self, request) -> str | None:
+        """page, frame or worker; None if the request belongs to another window."""
+        if request.service_worker:
+            return "worker"
+        try:
+            frame = request.frame
+        except Error:  # a new window that has no page yet
+            return None
+        if frame.page != self.page:
+            return None
+        return "page" if frame == self.page.main_frame else "frame"
+
+    def _on_request(self, request):
+        source = self._source(request)
+        if source and urlsplit(request.url).scheme in WEB:
+            self._add_request(request.url, request.resource_type, source)
+            if request.resource_type in MUST_LOAD:
+                self._loading[request] = True
+                self._last_new = time.monotonic()
+
+    def _add_request(self, url: str, resource_type: str, source: str):
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+        kind = self.domains.kind(host)
+        self.record["requests"].append({
+            "host": host, "path": parts.path, "resource_type": resource_type,
+            "phase": self.phase, "source": source, "domain": kind,
+        })
+        if kind != OWN and host not in self._seen_domains:
+            self._seen_domains.add(host)
+            self._arrived("domain", host)
+
+    def _on_response(self, response):
+        # Taken here and not from goto(): for an error with an empty page Chrome
+        # shows its own error page, and goto() then gives no status at all.
+        if (self.record["pages"] and response.request.is_navigation_request()
+                and self._source(response.request) == "page"):
+            self.record["pages"][-1]["status"] = response.status
+        if response.status >= 400:
+            self._not_loaded(response.request, f"HTTP {response.status}")
+
+    def _on_failed(self, request):
+        self._loading.pop(request, None)
+        self._not_loaded(request, request.failure or "failed")
+
+    def _not_loaded(self, request, why: str):
+        # Chrome may report one failure twice (an HTTP error, then "aborted").
+        if request in self._failed:
+            return
+        if request.resource_type in MUST_LOAD and self._source(request):
+            self._failed.add(request)
+            self.record["not_loaded"].append(
+                {"address": _place(request.url), "resource_type": request.resource_type, "why": why})
+
+    def _cookies(self) -> list[dict]:
+        now = time.time()
+        return sorted(({
+            "name": c["name"], "domain": c["domain"], "path": c["path"],
+            "expires_in_days": None if c["expires"] in (-1, None) else round((c["expires"] - now) / 86400, 1),
+            "http_only": c["httpOnly"],
+            # Set by an outside company for use on this website only.
+            "partitioned": bool(c.get("partitionKey")),
+        } for c in self._context.cookies()), key=lambda c: (c["name"], c["domain"], c["path"]))
+
+    def _not_explained(self) -> list[str] | None:
+        """Second look: hosts in Chrome's own connection list that our record
+        lacks. Never evidence, since Chrome's own traffic is in there too."""
+        try:
+            log = json.loads((self._folder / "connections.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        start = log["constants"]["logEventTypes"]["URL_REQUEST_START_JOB"]
+        urls = [e["params"]["url"] for e in log["events"] if e["type"] == start and "url" in e.get("params", {})]
+        hosts = {urlsplit(u).hostname for u in urls if urlsplit(u).scheme in WEB}
+        return sorted(hosts - {r["host"] for r in self.record["requests"]} - {None})
+
+
+def _place(url: str) -> str:
+    """An address without its query, port or login part."""
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.hostname or ''}{parts.path}"
+
+
+def _frame_gone(request) -> bool:
+    if request.service_worker:
+        return False
+    try:
+        return request.frame.is_detached()
+    except Error:
+        return False
