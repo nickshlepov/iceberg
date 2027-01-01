@@ -19,7 +19,7 @@ complete is decided elsewhere.
 
 Safety: the installed Chrome with its sandbox on, a visible window and an empty
 temporary profile that is deleted afterwards. The browser does not hide that it
-is automated.
+is automated. Only a test on made-up addresses may run without a window.
 """
 import json
 import os
@@ -77,9 +77,11 @@ def refuse_if_key_file_named() -> None:
         raise VisitRefused("ICEBERG_ENV_FILE is set in this terminal; open a new terminal without it")
 
 
-def check_command_line(command_line: str) -> None:
+def check_command_line(command_line: str, windowless: bool = False) -> None:
     """Refuse unless Chrome really runs as intended. Reads the command line
     Chrome itself reports, so a change in Playwright cannot go unnoticed."""
+    if ("--headless" in command_line) != windowless:
+        raise VisitRefused("Chrome is running " + ("with a window" if windowless else "without a window"))
     if "--no-sandbox" in command_line:
         raise VisitRefused("Chrome is running without its sandbox")
     last = command_line.rsplit("--disable-features=", 1)
@@ -89,12 +91,15 @@ def check_command_line(command_line: str) -> None:
 
 class Visit:
     def __init__(self, home_url: str, confirmed: dict[str, str] | None = None,
-                 limits: Limits = Limits(), test_hosts: list[str] | None = None):
+                 limits: Limits = Limits(), test_hosts: list[str] | None = None, windowless: bool = False):
         """test_hosts: for tests only. These names lead to this computer and
-        every other name to nowhere, so no test can reach the internet."""
+        every other name to nowhere, so no test can reach the internet.
+        windowless: no window appears; refused unless test_hosts is given,
+        because a website may treat a browser without a window differently."""
         self.domains = SiteDomains(home_url, confirmed)
         self.limits = limits
         self.test_hosts = test_hosts
+        self.windowless = windowless
         self.phase = "before_click"  # the banner step changes it at the click
         self.record = {
             "visit_version": VISIT_VERSION,
@@ -125,6 +130,8 @@ class Visit:
 
     def __enter__(self):
         refuse_if_key_file_named()
+        if self.windowless and self.test_hosts is None:
+            raise VisitRefused("a real visit needs a visible window; only tests may run without one")
         self._folder = Path(tempfile.mkdtemp(prefix="iceberg-visit-"))
         self._pw = self._context = None
         try:
@@ -152,12 +159,12 @@ class Visit:
         # Playwright's usual off-the-record context: closer to a visitor's
         # browser, and we can check that it is deleted.
         self._context = self._pw.chromium.launch_persistent_context(
-            self._folder / "profile", channel="chrome", headless=False,
+            self._folder / "profile", channel="chrome", headless=self.windowless,
             chromium_sandbox=SANDBOX, accept_downloads=False, args=args,
         )
         first = self._context.pages[0]
         first.goto("chrome://version")
-        check_command_line(first.locator("#command_line").inner_text())
+        check_command_line(first.locator("#command_line").inner_text(), self.windowless)
         self.record["browser"] = self._context.browser.version
         self._context.grant_permissions([])  # grant nothing: every request is denied
 

@@ -2,11 +2,18 @@
 
 Made-up names ending in .localhost lead to this computer; the browser is told
 that every other name does not exist, so nothing here reaches the internet.
-A Chrome window opens briefly for each test.
+
+Chrome runs without a window here, so that nothing appears in front of Nick; only
+test_permissions_are_refused opens one, because it would prove nothing otherwise.
+Real captures use a window, so before capture code is committed the tests also
+run once with windows. This setting brings them back (PowerShell):
+
+    $env:ICEBERG_SHOW_WINDOWS = "1"
 
 Waiting times are shortened. The approved times are checked separately.
 """
 import http.server
+import os
 import threading
 import time
 
@@ -19,6 +26,10 @@ TOWN, TRACKER, WIDGET, LATE = "town.localhost", "tracker.localhost", "widget.loc
 HOSTS = [TOWN, "www." + TOWN, TRACKER, WIDGET, LATE]
 QUICK = Limits(quiet=1, minimum=1, maximum=5)
 OUTSIDE_COOKIE = "SameSite=None; Secure; Path=/; Max-Age=86400"
+
+
+def windowless():
+    return os.environ.get("ICEBERG_SHOW_WINDOWS") != "1"
 
 
 class LocalWeb:
@@ -65,7 +76,7 @@ class LocalWeb:
         return f"http://{host}:{self.port}{path}"
 
     def visit(self, limits=QUICK, **more):
-        return Visit(self.url(), limits=limits, test_hosts=HOSTS, **more)
+        return Visit(self.url(), limits=limits, test_hosts=HOSTS, **{"windowless": windowless(), **more})
 
 
 @pytest.fixture
@@ -308,7 +319,36 @@ def test_refuses_without_the_sandbox(monkeypatch):
     # Really starts Chrome without its sandbox, on no page at all.
     monkeypatch.setattr(visit_module, "SANDBOX", False)
     with pytest.raises(VisitRefused, match="sandbox"):
-        Visit("https://exampleville.ca", test_hosts=[]).__enter__()
+        Visit("https://exampleville.ca", test_hosts=[], windowless=windowless()).__enter__()
+
+
+def test_a_real_visit_without_a_window_is_refused(monkeypatch):
+    def started():
+        raise AssertionError("a browser was started")
+    monkeypatch.setattr(visit_module, "sync_playwright", started)
+    with pytest.raises(VisitRefused, match="visible window"):
+        Visit("https://exampleville.ca", windowless=True).__enter__()
+    assert not Visit("https://exampleville.ca").windowless  # a window unless told otherwise
+
+
+def test_one_setting_brings_the_windows_back(web, monkeypatch):
+    for value, without in ((None, True), ("", True), ("0", True), ("1", False)):
+        monkeypatch.delenv("ICEBERG_SHOW_WINDOWS", raising=False)
+        if value is not None:
+            monkeypatch.setenv("ICEBERG_SHOW_WINDOWS", value)
+        assert web.visit().windowless is without
+
+
+def test_chrome_says_itself_whether_it_has_a_window(web):
+    # Whatever the setting: what Chrome reports decides, not what was asked for.
+    with web.visit(windowless=True) as visit:
+        visit.page.goto("chrome://version")
+        line = visit.page.locator("#command_line").inner_text()
+    check_command_line(line, windowless=True)
+    with pytest.raises(VisitRefused, match="without a window"):
+        check_command_line(line)
+    with pytest.raises(VisitRefused, match="with a window"):
+        check_command_line("chrome.exe --x", windowless=True)
 
 
 def test_command_line_check():
@@ -319,12 +359,9 @@ def test_command_line_check():
         check_command_line("chrome.exe --no-sandbox")
 
 
-def test_windows_downloads_and_permissions(web):
+def test_windows_and_downloads(web):
     web.add(TOWN, "/", f"""<iframe src="/file" style="display:none"></iframe><script>
-        window.open('http://{WIDGET}:PORT/popup');
-        navigator.geolocation.getCurrentPosition(() => fetch('/allowed'), e => fetch('/denied-' + e.code));
-        navigator.mediaDevices.getUserMedia({{video: true}}).then(() => fetch('/allowed'), e => fetch('/camera-' + e.name));
-        </script>""")
+        window.open('http://{WIDGET}:PORT/popup')</script>""")
     web.add(TOWN, "/file", "x", type="application/octet-stream",
             headers=[("Content-Disposition", "attachment; filename=x.bin")])
     web.add(WIDGET, "/popup", f'<script src="http://{LATE}:PORT/popup.js"></script>')
@@ -339,7 +376,23 @@ def test_windows_downloads_and_permissions(web):
     assert len(record["other_windows"]) == 1
     assert hosts_of(record) == set()  # what another window loads is not this page's traffic
     assert record["refused_downloads"] == [f"http://{TOWN}/file"]
-    paths = {r["path"] for r in record["requests"]}
+
+
+def test_permissions_are_refused(web):
+    """Always in a window: without one Chrome refuses by itself, and the test
+    would not notice if the visit had stopped refusing."""
+    web.add(TOWN, "/", """<script>
+        window.answers = 0;
+        const tell = (path) => { fetch(path); window.answers++; };
+        navigator.geolocation.getCurrentPosition(() => tell('/allowed'), e => tell('/denied-' + e.code));
+        navigator.mediaDevices.getUserMedia({video: true}).then(() => tell('/allowed'), e => tell('/camera-' + e.name));
+        </script>""")
+    with web.visit(windowless=False) as visit:
+        visit.open(web.url())
+        # On a busy computer Chrome's answer can take longer than the quiet time.
+        visit.page.wait_for_function("window.answers === 2", timeout=15000)
+        visit.settle("answers")
+    paths = {r["path"] for r in visit.record["requests"]}
     assert "/denied-1" in paths and "/allowed" not in paths  # 1: permission denied
     assert any(p.startswith("/camera-") for p in paths)
 
