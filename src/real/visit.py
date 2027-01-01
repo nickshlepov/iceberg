@@ -23,6 +23,8 @@ is automated. Only a test on made-up addresses may run without a window.
 """
 import json
 import os
+import platform
+import re
 import shutil
 import tempfile
 import time
@@ -34,7 +36,7 @@ from playwright.sync_api import Error, sync_playwright
 
 from src.real.domains import OWN, SiteDomains
 
-VISIT_VERSION = "real-0.2.0"  # 0.2.0: evidence can be closed before the notice is read
+VISIT_VERSION = "real-0.3.0"  # 0.3.0: operating system, signs of a block, distance scrolled
 
 # Playwright starts Chrome with a list of switched-off features. This is the
 # same list (1.63.0) without ThirdPartyStoragePartitioning, which separates the
@@ -55,6 +57,24 @@ MAX_SCROLL_STEPS = 100  # a page that grows forever must not hold the visit
 
 WEB = ("http", "https", "ws", "wss")
 MUST_LOAD = ("script", "document")  # document: the page itself or a frame
+
+# Signs that the website did not show its page but a block or a "verify you are
+# human" page. Such a page may go away by itself after a moment, so the visit
+# looks for it all the time. Wordings and names are from memory, to be seen in practice.
+BLOCK_STATUS = (401, 403, 429, 503)
+BLOCK_TEXT = re.compile(
+    r"just a moment|checking your browser|(verif\w+|confirm|check\w*)( that| if)? you( a|')re( a| not a)? (human|robot|bot)"
+    r"|are you a (human|robot)|access (to this page )?(has been |is )?denied|unusual traffic|you have been blocked"
+    r"|request (was )?blocked|attention required|\bun instant\b|v[ée]rifi\w+ que vous [êe]tes (un )?(humain|[êe]tre humain)|acc[èe]s refus[ée]",
+    re.I)
+BLOCK_ADDRESS = re.compile(r"/chl_page/|captcha-delivery\.com")
+BLOCK_LETTERS = 1500  # a longer page is real content that happens to use such words
+
+
+def this_system() -> dict:
+    """The operating system: a website can see it and might answer differently."""
+    return {"name": platform.system(), "version": platform.mac_ver()[0] or platform.version(),
+            "machine": platform.machine()}
 
 
 class VisitRefused(Exception):
@@ -105,6 +125,7 @@ class Visit:
             "visit_version": VISIT_VERSION,
             "test": test_hosts is not None,  # a test visit can never pass as a real one
             "browser": None,
+            "system": this_system(),
             "limits": asdict(limits),
             "pages": [],            # one entry per opened page
             "settling": [],         # one entry per wait
@@ -112,6 +133,8 @@ class Visit:
             "requests": [],
             "cookies": [],
             "not_loaded": [],       # scripts and frames that failed
+            "blocks": [],           # signs of a block, also while the notice was read
+            "banner_checks": [],    # was the banner as confirmed? written by the banner step
             "other_windows": [],    # windows the site opened; closed at once
             "refused_downloads": [],
             "evidence_closed": False,
@@ -192,7 +215,7 @@ class Visit:
             except Exception as e:
                 self.record["problems"].append(f"browser did not close properly: {type(e).__name__}")
         self.record["not_explained"] = self._not_explained()
-        for _ in range(20):  # Windows may hold files for a moment after Chrome ends
+        for _ in range(20):  # the system may hold files for a moment after Chrome ends
             shutil.rmtree(self._folder, ignore_errors=True)
             if not self._folder.exists():
                 break
@@ -245,7 +268,9 @@ class Visit:
             self._tick(SCROLL_PAUSE_SECONDS)
             if state["bottom"]:
                 break
-        return {**state, **self._wait("scroll", 0)}
+        entry = self._wait("scroll", 0)
+        entry.update(state)  # kept: a page that did not move, or never ended, can be noticed
+        return entry
 
     def settle(self, after: str) -> dict:
         """Wait until the page has settled again, for example after a click."""
@@ -288,11 +313,27 @@ class Visit:
                 self._arrived("cookie", c["name"])
         if not self.record["evidence_closed"]:
             self.record["cookies"] = self._cookies()
+        self._look_for_block()
         # A frame the page has removed will never finish loading.
         for r in [r for r in self._loading if _frame_gone(r)]:
             del self._loading[r]
         if self._loading:
             self._last_new = time.monotonic()
+
+    def _look_for_block(self):
+        try:
+            title, text = self.page.evaluate(
+                "() => [document.title, document.body ? document.body.innerText.slice(0, 5000) : '']")
+        except Error:
+            return  # the page is just changing; the next look is a moment away
+        sign = BLOCK_TEXT.search(f"{title}\n{text}")
+        if sign and len(text) < BLOCK_LETTERS:
+            self._block(self.page.url, f"the page says {' '.join(sign.group().split())!r}")
+
+    def _block(self, url: str, sign: str):
+        entry = {"page": _place(url), "sign": sign}
+        if entry not in self.record["blocks"]:
+            self.record["blocks"].append(entry)
 
     def _arrived(self, what: str, name: str):
         self._last_new = time.monotonic()
@@ -325,6 +366,8 @@ class Visit:
     def _add_request(self, url: str, resource_type: str, source: str):
         parts = urlsplit(url)
         host = parts.hostname or ""
+        if BLOCK_ADDRESS.search(host + parts.path):
+            self._block(self.page.url, "a page that checks for humans was loaded")
         kind = self.domains.kind(host)
         if self.record["evidence_closed"]:
             self._reading_hosts.add(host)
@@ -340,9 +383,11 @@ class Visit:
     def _on_response(self, response):
         # Taken here and not from goto(): for an error with an empty page Chrome
         # shows its own error page, and goto() then gives no status at all.
-        if (self._log["pages"] and response.request.is_navigation_request()
-                and self._source(response.request) == "page"):
-            self._log["pages"][-1]["status"] = response.status
+        if response.request.is_navigation_request() and self._source(response.request) == "page":
+            if self._log["pages"]:
+                self._log["pages"][-1]["status"] = response.status
+            if response.status in BLOCK_STATUS:
+                self._block(response.url, f"HTTP {response.status}")
         if response.status >= 400:
             self._not_loaded(response.request, f"HTTP {response.status}")
 

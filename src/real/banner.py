@@ -83,7 +83,8 @@ class Banner:
         return {k: getattr(self, k) for k in ("text", "controls", "tool", "sure", "in_frame", "switches_on")}
 
     def picture(self) -> bytes:
-        return self._box.screenshot(animations="disabled")
+        # scale: the same size on a screen with a higher resolution (MacBook)
+        return self._box.screenshot(animations="disabled", scale="css")
 
 
 def meaning(label: str, aria: str = "", answers: dict | None = None) -> str:
@@ -246,6 +247,26 @@ def choose(visit, sheet: dict, action: str, second_page: str) -> dict:
     return outcome
 
 
+def check_without_choice(visit, sheet: dict) -> dict:
+    """The visit before a choice, on the opened, settled home page: is the banner
+    the confirmed one, before and after one scroll? Presses nothing. "picture" is
+    taken before the scroll: the banner's first screen."""
+    check_sheet(sheet)
+    seen = {"as_confirmed": False, "reason": None, "banner": None, "picture": None}
+    try:
+        banner = _expect(visit, sheet, "before the scroll")
+        if banner:
+            seen.update(banner=banner.facts(), picture=banner.picture())
+        visit.scroll()
+        _expect(visit, sheet, "after the scroll")
+        seen["as_confirmed"] = True
+    except ChoiceFailed as e:
+        seen["reason"] = str(e)
+    except Error as e:
+        seen["reason"] = "browser error: " + e.message.splitlines()[0]
+    return seen
+
+
 def follow(visit, sheet: dict, steps: list[dict]) -> list[Banner]:
     """Open a further screen for the look, by clicks Nick has named, and return
     what is there. Never presses anything that makes a choice."""
@@ -300,14 +321,19 @@ def _loaded(page: dict) -> bool:
     return page["error"] is None and page["status"] is not None and page["status"] < 400
 
 
-def _expect(visit, sheet: dict, when: str):
-    """The banner in this visit must be the one Nick confirmed, or be absent as confirmed."""
+def _expect(visit, sheet: dict, when: str) -> Banner | None:
+    """The banner in this visit must be the one Nick confirmed, or be absent as
+    confirmed. Each look is noted in the visit, as failed until it has passed."""
+    check = {"when": when, "as_confirmed": False}
+    visit.record["banner_checks"].append(check)
     banners = find(visit)
-    if sheet["present"]:
-        if not any(_signature(b.controls) == _signature(sheet["controls"]) for b in banners):
-            raise ChoiceFailed(f"the confirmed banner was not there {when}")
-    elif any(b.sure for b in banners):
+    same = [b for b in banners if sheet["present"] and _signature(b.controls) == _signature(sheet["controls"])]
+    if sheet["present"] and not same:
+        raise ChoiceFailed(f"the confirmed banner was not there {when}")
+    if not sheet["present"] and any(b.sure for b in banners):
         raise ChoiceFailed(f"a banner was there {when}, although 'no banner' is confirmed")
+    check["as_confirmed"] = True
+    return same[0] if same else None
 
 
 def _expect_none(visit, sheet: dict, problem: str):
