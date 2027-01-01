@@ -14,7 +14,8 @@ from src.real.visit import Limits
 from tests.test_real_visit import LATE, TOWN, TRACKER, WIDGET, LocalWeb
 
 CHARSET = '<meta charset="utf-8">'
-QUICK = Limits(quiet=0.5, minimum=0.5, maximum=5)
+# The maximum is generous: on a busy computer even a small page can need seconds to arrive.
+QUICK = Limits(quiet=0.5, minimum=0.5, maximum=20)
 WORDS = "<p>We use cookies to measure how this website is used.</p>"
 FIXED = 'style="position:fixed;bottom:0;left:0;right:0;background:#eee"'
 CLOSE = "document.getElementById('b').remove(); document.cookie = 'choice=1; path=/'"

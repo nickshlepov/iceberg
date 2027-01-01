@@ -5,6 +5,8 @@ There is no command here; the "look" and "capture" programs will use it:
     with Visit("https://...") as visit:
         visit.open("https://...")   # loads the page and waits until it settled
         visit.scroll()              # once to the bottom, then settles again
+        visit.close_evidence()      # only before a choice: pages opened after
+                                    # this are read for their text, not recorded
     visit.record                    # what was seen; complete only after closing
 
 The visit listens and blocks nothing. It records every request the browser
@@ -32,7 +34,7 @@ from playwright.sync_api import Error, sync_playwright
 
 from src.real.domains import OWN, SiteDomains
 
-VISIT_VERSION = "real-0.1.1"  # 0.1.1: quiet time starts again when loading ends
+VISIT_VERSION = "real-0.2.0"  # 0.2.0: evidence can be closed before the notice is read
 
 # Playwright starts Chrome with a list of switched-off features. This is the
 # same list (1.63.0) without ThirdPartyStoragePartitioning, which separates the
@@ -107,10 +109,17 @@ class Visit:
             "not_loaded": [],       # scripts and frames that failed
             "other_windows": [],    # windows the site opened; closed at once
             "refused_downloads": [],
+            "evidence_closed": False,
+            # What happened while the notice was read, after the evidence was
+            # closed. No requests and no cookies: they say nothing about a visitor
+            # who only opens the home page.
+            "reading": {"pages": [], "settling": [], "not_loaded": [], "other_windows": [], "refused_downloads": []},
             "not_explained": None,  # hosts only in Chrome's own list; None: no list
             "profile_deleted": False,
             "problems": [],         # technical failures
         }
+        self._log = self.record     # where pages and failures are written now
+        self._reading_hosts = set()
 
     # --- start and end ---
 
@@ -164,7 +173,7 @@ class Visit:
         self._context.on("requestfinished", self._loading_ended)
         self._context.on("requestfailed", self._on_failed)
         self.page.on("websocket", lambda ws: self._add_request(ws.url, "websocket", "page"))
-        self.page.on("download", lambda d: self.record["refused_downloads"].append(_place(d.url)))
+        self.page.on("download", lambda d: self._log["refused_downloads"].append(_place(d.url)))
         self.page.on("crash", lambda _: self.record["problems"].append("the page crashed"))
 
     def _close(self):
@@ -187,11 +196,22 @@ class Visit:
 
     # --- what a visit does ---
 
+    def close_evidence(self):
+        """From here on no request and no cookie is recorded, so that the privacy
+        pages can be read in the same browser. Only in a visit without a choice:
+        what loads after Reject or Accept is evidence to the end."""
+        if self.phase != "before_click" or "choice" in self.record:
+            raise RuntimeError("evidence is closed early only in the visit before a choice")
+        if not self.record["evidence_closed"]:
+            self._tick(TICK_SECONDS)  # what has just happened still counts
+            self.record["evidence_closed"] = True
+            self._log = self.record["reading"]
+
     def open(self, url: str) -> dict:
         """Load a page and wait until it has settled."""
         self._start_wait()
         entry = {"asked": _place(url), "arrived": None, "status": None, "error": None}
-        self.record["pages"].append(entry)
+        self._log["pages"].append(entry)
         try:
             # "commit": the page has begun to arrive. The rest of the waiting
             # is ours, so the time limit covers slow pages too.
@@ -244,7 +264,7 @@ class Visit:
             "seconds": round(now - start, 1),
             "still_loading": [] if settled else sorted({_place(r.url) for r in self._loading}),
         }
-        self.record["settling"].append(entry)
+        self._log["settling"].append(entry)
         return entry
 
     def _tick(self, seconds: float):
@@ -252,14 +272,15 @@ class Visit:
         self.page.wait_for_timeout(seconds * 1000)
         while self._extra_pages:
             extra = self._extra_pages.pop()
-            self.record["other_windows"].append(_place(extra.url))
+            self._log["other_windows"].append(_place(extra.url))
             extra.close()
         for c in self._context.cookies():
             key = (c["name"], c["domain"], c["path"], c.get("partitionKey"))
             if key not in self._seen_cookies:
                 self._seen_cookies.add(key)
                 self._arrived("cookie", c["name"])
-        self.record["cookies"] = self._cookies()
+        if not self.record["evidence_closed"]:
+            self.record["cookies"] = self._cookies()
         # A frame the page has removed will never finish loading.
         for r in [r for r in self._loading if _frame_gone(r)]:
             del self._loading[r]
@@ -268,8 +289,9 @@ class Visit:
 
     def _arrived(self, what: str, name: str):
         self._last_new = time.monotonic()
-        self.record["arrivals"].append(
-            {"seconds": round(self._last_new - self._opened, 1), "what": what, "name": name})
+        if not self.record["evidence_closed"]:
+            self.record["arrivals"].append(
+                {"seconds": round(self._last_new - self._opened, 1), "what": what, "name": name})
 
     # --- recording ---
 
@@ -297,10 +319,13 @@ class Visit:
         parts = urlsplit(url)
         host = parts.hostname or ""
         kind = self.domains.kind(host)
-        self.record["requests"].append({
-            "host": host, "path": parts.path, "resource_type": resource_type,
-            "phase": self.phase, "source": source, "domain": kind,
-        })
+        if self.record["evidence_closed"]:
+            self._reading_hosts.add(host)
+        else:
+            self.record["requests"].append({
+                "host": host, "path": parts.path, "resource_type": resource_type,
+                "phase": self.phase, "source": source, "domain": kind,
+            })
         if kind != OWN and host not in self._seen_domains:
             self._seen_domains.add(host)
             self._arrived("domain", host)
@@ -308,9 +333,9 @@ class Visit:
     def _on_response(self, response):
         # Taken here and not from goto(): for an error with an empty page Chrome
         # shows its own error page, and goto() then gives no status at all.
-        if (self.record["pages"] and response.request.is_navigation_request()
+        if (self._log["pages"] and response.request.is_navigation_request()
                 and self._source(response.request) == "page"):
-            self.record["pages"][-1]["status"] = response.status
+            self._log["pages"][-1]["status"] = response.status
         if response.status >= 400:
             self._not_loaded(response.request, f"HTTP {response.status}")
 
@@ -330,7 +355,7 @@ class Visit:
             return
         if request.resource_type in MUST_LOAD and self._source(request):
             self._failed.add(request)
-            self.record["not_loaded"].append(
+            self._log["not_loaded"].append(
                 {"address": _place(request.url), "resource_type": request.resource_type, "why": why})
 
     def _cookies(self) -> list[dict]:
@@ -353,7 +378,7 @@ class Visit:
         start = log["constants"]["logEventTypes"]["URL_REQUEST_START_JOB"]
         urls = [e["params"]["url"] for e in log["events"] if e["type"] == start and "url" in e.get("params", {})]
         hosts = {urlsplit(u).hostname for u in urls if urlsplit(u).scheme in WEB}
-        return sorted(hosts - {r["host"] for r in self.record["requests"]} - {None})
+        return sorted(hosts - {r["host"] for r in self.record["requests"]} - self._reading_hosts - {None})
 
 
 def _place(url: str) -> str:
