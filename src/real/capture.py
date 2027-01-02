@@ -4,6 +4,9 @@ Usage, from the repository root, one site at a time:
     python -m src.real.capture look practice-01      one visit; clicks nothing
     python -m src.real.capture sheet practice-01     Nick answers the look sheet
     python -m src.real.capture capture practice-01   up to three visits, then the verdict
+    python -m src.real.capture compare practice-01   the last two captures (differences.py)
+    python -m src.real.capture gate practice-01      a capture and Nick's own browser (gate.py)
+    python -m src.real.capture missing practice-01 --reason "..."   it cannot be captured
 
 The address of a site stands only in its private folder, in address.txt:
 practice sites in runs/practice/<name>/, all others in runs/municipal/<name>/.
@@ -11,11 +14,20 @@ Neither is in Git. Commands and messages use the name, never the address.
 
 In the folder of a site:
     address.txt      the home page, one line, written by Nick
-    look.json        what the last look saw; its pictures start with "look-"
+    look.json        what the last look saw that got through; its pictures start with "look-"
+    looks.json       every look, also those that did not get through
+    missing.json     only if the site cannot be captured: why
     sheet.json       Nick's answers
     part-2.txt       only if part 2 of the notice is a PDF: its text, copied by Nick
     captures/        one file per capture, and the banner's picture
     bundles/         see bundle.py
+    comparisons/     see differences.py
+    browser/         Nick's own visits, see gate.py
+
+Looks (Nick's decisions). A site gets one look, and at most one more in total, only
+with --again. The second look may press the controls that open the banner's settings
+and nothing else. A look that was blocked or did not load is not counted as one of
+the two; it may be repeated on another day, three such days at most.
 
 The visits of a capture, each in a fresh browser:
     before a choice  home page, scroll; then the evidence is closed and the
@@ -34,7 +46,7 @@ import json
 import re
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -52,6 +64,8 @@ PAUSE_SECONDS = 30  # between two visits, to be no burden for the website
 NAME = re.compile(r"(practice|gate|sample)-\d{2,3}")
 # After these conditions have failed in the first visit, more visits are pointless.
 STOP_AT = (1, 2, 3, 4, 5)
+FAILED_LOOKS = 3  # on separate days
+MISSING = "missing.json"
 
 
 class NotReady(Exception):
@@ -106,24 +120,66 @@ def _stamp(moment: datetime) -> str:
     return moment.strftime("%Y-%m-%dT%H%M%SZ")
 
 
+def _today() -> str:
+    return date.today().isoformat()  # the day where the computer is, not UTC
+
+
+def record_missing(site: str, folder: Path, reason: str, capture: str | None = None) -> None:
+    """The site cannot be captured and is counted as missing, with its reason."""
+    if (folder / MISSING).is_file():
+        raise NotReady("this site is already recorded as missing")
+    write_json(folder / MISSING, {"site": site, "recorded_at": _now().isoformat(timespec="seconds"), "reason": reason,
+                                  "capture": capture, "looks": read_looks(folder)})
+
+
+def _refuse_if_missing(folder: Path) -> None:
+    if (folder / MISSING).is_file():
+        raise NotReady("this site is recorded as missing; it is not visited again")
+
+
 # --- the look ---
 
+def read_looks(folder: Path) -> list[dict]:
+    return (read_json(folder / "looks.json") or {"looks": []})["looks"]
+
+
+def second_look_used(looks: list[dict]) -> bool:
+    return any(entry["second"] and entry["reached_sheet"] for entry in looks)
+
+
+def check_may_look(folder: Path, again: bool) -> None:
+    _refuse_if_missing(folder)
+    looks = read_looks(folder)
+    failed = [entry for entry in looks if not entry["reached_sheet"]]
+    if second_look_used(looks):
+        raise NotReady("the second look has been used; a site gets no further look")
+    if any(entry["reached_sheet"] for entry in looks) and not again:
+        raise NotReady("this site has been looked at. One more visit is possible, the second and last look; "
+                       "if you want it, add --again")
+    if again and len(failed) == len(looks):
+        raise NotReady("no look has got through yet, so this would not be the second look; leave out --again")
+    if len(failed) >= FAILED_LOOKS:
+        raise NotReady(f"{FAILED_LOOKS} looks did not get through; no further attempt. Record the site as missing")
+    if any(entry["day"] == _today() for entry in failed):
+        raise NotReady("a look did not get through today; the next attempt must be on another day")
+
+
 def look_site(site: str, folder: Path, again: bool = False, pause: float = PAUSE_SECONDS, **options) -> dict:
-    """One visit that shows Nick what there is. Presses nothing, except controls
-    he has marked on the sheet as "opens another screen". options go to Visit."""
+    """One visit that shows Nick what there is. Presses nothing, except that the
+    second look opens the settings he asked for. options go to Visit."""
     refuse_if_key_file_named()
     address = read_address(folder)
-    if (folder / "look.json").is_file() and not again:
-        raise NotReady("this site has been looked at. Another look is one more visit to the website; "
-                       "if you want it, add --again")
+    check_may_look(folder, again)
     sheet = read_json(folder / "sheet.json") or {}
-    previous = read_json(folder / "look.json") or {}
     look = {"site": site, "stamp": _stamp(_now()), "test": options.get("test_hosts") is not None,
             "visit_version": VISIT_VERSION, "system": this_system(), "browser": None,
             "address": address, "home": None, "problem": "the look did not finish", "notes": [],
-            "robots": [], "banners": [], "screens": [], "notice": None, "failures": [], "undecided": []}
-    for old in folder.glob("look-*.png"):
-        old.unlink()
+            "robots": [], "banners": [], "opened": [], "screens": [], "notice": None, "failures": [], "undecided": []}
+    earlier, pictures = read_looks(folder), {}
+    entry = {"stamp": look["stamp"], "day": _today(), "second": again, "reached_sheet": False,
+             "problem": look["problem"], "settings_opened": []}
+    # Written down before the visit: a look that is cut off was still a visit.
+    write_json(folder / "looks.json", {"looks": [*earlier, entry]})
     try:
         with Visit(address, **options) as visit:
             look["robots"].append(robots.read(visit, robots.origin(address)))
@@ -131,17 +187,35 @@ def look_site(site: str, folder: Path, again: bool = False, pause: float = PAUSE
         if not problem:
             time.sleep(pause)
             with Visit(address, sheet.get("domains", {}).get("own"), **options) as visit:
-                problem = _look(visit, address, folder, sheet, previous, look)
+                problem = _look(visit, address, folder, sheet if again else {}, pictures, look)
             look["browser"] = visit.record["browser"]
             look["notes"] += visit.record["problems"]
         look["problem"] = problem
+    except VisitRefused:
+        write_json(folder / "looks.json", {"looks": earlier})  # refused by us, not by the website
+        raise
     except ChoiceFailed as e:
         look["problem"] = str(e)
     except Error as e:
         look["problem"] = "browser error: " + e.message.splitlines()[0].split(" at http")[0]
     finally:
-        write_json(folder / "look.json", look)
+        if read_looks(folder) != earlier:
+            entry.update(problem=look["problem"], reached_sheet=look["problem"] is None,
+                         settings_opened=[o["label"] for o in look["opened"] if o["picture"]])
+            write_json(folder / "looks.json", {"looks": [*earlier, entry]})
+            _keep(folder, look, pictures, any(e["reached_sheet"] for e in earlier))
     return look
+
+
+def _keep(folder: Path, look: dict, pictures: dict, have_one: bool) -> None:
+    """A look that did not get through never replaces one that did."""
+    if look["problem"] and have_one:
+        return
+    for old in folder.glob("look-*.png"):
+        old.unlink()
+    for name, png in pictures.items() if not look["problem"] else ():
+        (folder / name).write_bytes(png)
+    write_json(folder / "look.json", look)
 
 
 def _robots_problem(found: list[dict], address: str) -> str | None:
@@ -152,7 +226,7 @@ def _robots_problem(found: list[dict], address: str) -> str | None:
     return "robots.txt is not readable" if mine["result"] == robots.NOT_READABLE else "robots.txt does not allow this page"
 
 
-def _look(visit, address, folder, sheet, previous, look) -> str | None:
+def _look(visit, address, folder, sheet, pictures, look) -> str | None:
     """Fills the look. Returns what stands in the way of a sheet, or None."""
     page = visit.open(address)
     if visit.record["blocks"]:
@@ -161,26 +235,18 @@ def _look(visit, address, folder, sheet, previous, look) -> str | None:
         return "the home page did not load"
     look["home"] = home = visit.page.url
     visit.domains = SiteDomains(home, visit.domains.confirmed)  # it may have led to another domain
-    visit.page.screenshot(path=folder / "look-page.png", animations="disabled", scale="css")
+    pictures["look-page.png"] = visit.page.screenshot(animations="disabled", scale="css")
     # Pictures first: they show the first screen, before any scroll.
-    look["banners"] = [_shown(b, folder / f"look-banner-{i}.png") for i, b in enumerate(find(visit))]
+    look["banners"] = [_shown(b, pictures, f"look-banner-{i}.png") for i, b in enumerate(find(visit))]
     seen = observe(visit)
     if not seen["stable"]:
         look["notes"].append("the banner changed when the page was scrolled")
     if not seen["scrolled"]["bottom"] or not seen["scrolled"]["pixels"]:
         look["notes"].append("the page did not move when scrolled, or it has no end; please compare it with the picture")
 
-    # Screens seen in an earlier look stay, if the first screen is still the same.
-    if [_signature(b["controls"]) for b in previous.get("banners", [])] == [_signature(b["controls"]) for b in look["banners"]]:
-        look["screens"] = previous.get("screens", [])
-    steps = sheet.get("follow")
-    if steps:
-        look["screens"] = [s for s in look["screens"] if s["steps"] != steps]
-        try:
-            look["screens"] += [{"steps": steps, **_shown(b, None)} for b in follow(visit, sheet["banner"], steps)]
-        except (ChoiceFailed, SheetError) as e:
-            look["notes"].append(f"the next screen could not be opened: {e}")
-        visit.open(address)  # the links are read on the page as it arrives
+    for control in sheet.get("follow") or []:
+        _open_settings(visit, sheet["banner"], control, pictures, look)
+        visit.open(address)  # as it arrives: for the next control, and for the links
 
     wanted = with_pdf_texts(sheet["notice"], folder) if sheet.get("notice") else _guess(propose(visit))
     visit.close_evidence()
@@ -211,10 +277,25 @@ def _look(visit, address, folder, sheet, previous, look) -> str | None:
     return None
 
 
-def _shown(banner, picture: Path | None) -> dict:
-    if picture:
-        picture.write_bytes(banner.picture())
-    return {**banner.facts(), "picture": picture.name if picture else None}
+def _shown(banner, pictures: dict | None = None, name: str | None = None) -> dict:
+    if name:
+        pictures[name] = banner.picture()
+    return {**banner.facts(), "picture": name}
+
+
+def _open_settings(visit, banner: dict, control: dict, pictures: dict, look: dict) -> None:
+    """Shows Nick the whole window, too: he sees what the program may not find."""
+    opened = {**control, "problem": None, "picture": None}
+    look["opened"].append(opened)
+    try:
+        boxes = follow(visit, banner, control)
+    except (ChoiceFailed, SheetError) as e:
+        opened["problem"] = str(e)
+        return
+    opened.update(picture=f"look-settings-{len(look['opened']) - 1}.png")
+    pictures[opened["picture"]] = visit.page.screenshot(animations="disabled", scale="css")
+    first = _signature(banner["controls"])  # the first screen may still stand behind the settings
+    look["screens"] += [{"steps": [control], **_shown(b)} for b in boxes if _signature(b.controls) != first]
 
 
 def _guess(links: list[dict]) -> dict:
@@ -242,7 +323,7 @@ def what_to_answer(folder: Path) -> dict:
         raise NotReady("look at the site first")
     if look["problem"]:
         raise NotReady(f"the last look did not get through: {look['problem']}")
-    points = {"look": look, "notices": [look["notice"]], "failures": look["failures"], "undecided": look["undecided"]}
+    points = {"look": look, "second_look_used": second_look_used(read_looks(folder)), "notices": [look["notice"]], "failures": look["failures"], "undecided": look["undecided"]}
     last = last_capture(folder)
     if last and last[1]["sheet"]["look"] == look["stamp"]:
         records = [v["record"] for v in last[1]["visits"].values() if "record" in v]
@@ -257,6 +338,7 @@ def what_to_answer(folder: Path) -> dict:
 
 def check_ready(folder: Path) -> dict:
     """The confirmed sheet, or NotReady."""
+    _refuse_if_missing(folder)
     look, sheet = read_json(folder / "look.json"), read_json(folder / "sheet.json")
     if look is None or sheet is None or not sheet["confirmed_at"]:
         raise NotReady("the look sheet is not confirmed")
@@ -281,7 +363,7 @@ def capture_site(site: str, folder: Path, pause: float = PAUSE_SECONDS, **option
     record = {
         "site": site, "captured_at": started.isoformat(timespec="seconds"), "harness_version": VISIT_VERSION,
         "test": options.get("test_hosts") is not None, "system": this_system(), "browser": None,
-        "sheet": sheet, "robots": [], "visits": {}, "banner": None, "finished": False, "problems": [],
+        "looks": read_looks(folder), "sheet": sheet, "robots": [], "visits": {}, "banner": None, "finished": False, "problems": [],
         # In words of its own, because judging comes only at the very end.
         "verdict": {n: {"complete": False, "open": [{"condition": 12, "name": "no technical failure",
                                                      "why": "the capture did not run to the end"}]}
@@ -304,7 +386,16 @@ def capture_site(site: str, folder: Path, pause: float = PAUSE_SECONDS, **option
         if path.exists():
             record["verdict"] = judge(record)
             write_json(path, record)
+    if _banner_changed(record) and second_look_used(record["looks"]):
+        record_missing(site, folder, "the banner changed again after the second look had been used", path.stem)
     return path, record
+
+
+def _banner_changed(record: dict) -> bool:
+    """On a page that loaded and was not blocked, the first screen offered other
+    controls than the sheet. Not: a banner that only vanished on scrolling."""
+    seen = record["visits"].get(BEFORE, {}).get("record")
+    return bool(seen and seen["banner_checks"] and seen["banner_checks"][0].get("changed"))
 
 
 def _all_visits(record, path, folder, pause, options):
@@ -382,9 +473,10 @@ def _tell(record: dict) -> None:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Capture a real website, one step at a time.")
-    parser.add_argument("step", choices=["look", "sheet", "capture"])
+    parser.add_argument("step", choices=["look", "sheet", "capture", "compare", "gate", "missing"])
     parser.add_argument("site", help="its name, e.g. practice-01; never its address")
-    parser.add_argument("--again", action="store_true", help="look: one more visit, although there was a look")
+    parser.add_argument("--again", action="store_true", help="look: the second and last look at this site")
+    parser.add_argument("--reason", help="missing: why the site cannot be captured")
     args = parser.parse_args(argv)
     try:
         folder = folder_of(args.site)
@@ -397,9 +489,26 @@ def main(argv=None) -> int:
             from src.real.sheets import serve
             print(f"{args.site}  ·  {serve(args.site, folder)}")
             return 0
+        if args.step == "compare":
+            from src.real.differences import compare_last_two
+            print(f"{args.site}  ·  {compare_last_two(folder)}")
+            return 0
+        if args.step == "gate":
+            from src.real.gate import serve_gate
+            print(f"{args.site}  ·  {serve_gate(args.site, folder)}")
+            return 0
+        if args.step == "missing":
+            if not (args.reason or "").strip():
+                raise NotReady('please give the reason: --reason "..."')
+            read_address(folder)  # so that a mistyped name does not become a missing site
+            record_missing(args.site, folder, args.reason.strip())
+            print(f"{args.site}  ·  recorded as missing")
+            return 0
         path, record = capture_site(args.site, folder)
         print(f"{args.site}  ·  capture {path.stem}, number {len(list(path.parent.glob('*.json')))} of this site")
         _tell(record)
+        if (folder / MISSING).is_file():
+            print("  The banner changed again after the second look: recorded as a missing site.")
         return int(not record["verdict"]["whole"]["complete"])
     except (NotReady, VisitRefused) as e:
         print(f"{args.site}  ·  NOT STARTED: {e}")

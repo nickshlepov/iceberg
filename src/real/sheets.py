@@ -27,11 +27,13 @@ from pathlib import Path
 from urllib.parse import parse_qs
 
 from src.baseline.rules import _norm as norm
-from src.real.banner import ACCEPTS, NEITHER, QUESTION, REJECTS, SAVES, SheetError, _signature, check_sheet, meaning
+from src.real.banner import (ACCEPTS, NEITHER, QUESTION, REJECTS, SAVES, SETTINGS, SWITCHES, SheetError, _signature,
+                             check_sheet, meaning)
 from src.real.capture import read_json, what_to_answer, write_json
 from src.real.notice import CANNOT_BELONG, MAX_PARTS, NOTICE_LIKE, _key, _plain, check_notice_sheet
 
-MEANINGS = {ACCEPTS: "accepts", REJECTS: "rejects", NEITHER: "neither (settings, a link, a switch)",
+MEANINGS = {ACCEPTS: "accepts", REJECTS: "rejects", SETTINGS: "opens the settings (Settings, Manage, Options)",
+            NEITHER: "neither (a link to a text, a switch)",
             SAVES: "saves the switches (like “Save my choices”)"}
 OTHER_ROWS = 2  # empty rows for pages the program did not find
 
@@ -81,13 +83,14 @@ def questions(points: dict, earlier: dict) -> dict:
     for address in earlier.get("known_failures", []):
         failures.setdefault(address, "answered earlier")
     return {"boxes": boxes, "labels": labels, "links": links, "must_decide": must_decide, "texts": texts,
-            "domains": sorted({*points["undecided"], *domains["own"], *domains["outside"]}), "failures": failures}
+            "domains": sorted({*points["undecided"], *domains["own"], *domains["outside"]}), "failures": failures,
+            "opened": look["opened"], "second_look_used": points["second_look_used"]}
 
 
 def version_of(asked: dict) -> str:
     """Of the questions on the page: an answer to an older page is refused."""
     return _id(sorted(map(repr, asked["boxes"].items())), sorted(asked["labels"]), sorted(map(repr, asked["links"])),
-               sorted(asked["texts"]), asked["domains"], sorted(asked["failures"]))
+               sorted(asked["texts"]), asked["domains"], sorted(asked["failures"]), repr(asked["opened"]), asked["second_look_used"])
 
 
 def earlier_answers(sheet: dict, look: dict) -> dict:
@@ -173,12 +176,17 @@ def _banner(asked, form, one, problems) -> tuple[dict | None, list | None]:
         return {k: c[k] for k in ("type", "label", "aria") if k in c}
 
     answers = {label: one(f"means.{_id(key)}") for key, label in asked["labels"].items() if one(f"means.{_id(key)}")}
+    controls = [{k: c[k] for k in ("type", "label", "aria") if k in c} for c in boxes[chosen]["controls"]]
+    settings = [c for c in controls if c["type"] not in SWITCHES and meaning(c["label"], c.get("aria", ""), answers) == SETTINGS]
+    opened = _opened(asked, one, problems)
     follow = None
-    if one("follow"):
-        step = control(one("follow"))
-        if step:
-            follow = boxes[one("follow").partition(":")[0]]["steps"] + [step]
-            answers[step["label"]] = NEITHER
+    if one("follow") == "yes":
+        if asked["second_look_used"]:
+            problems.append("the second look has been used; a site gets no further look")
+        elif not settings:
+            problems.append("the second look opens the banner's settings: please mark the control that opens them")
+        else:
+            follow = settings
     paths = {}
     for action in (REJECTS, ACCEPTS):
         value = one(action)
@@ -187,13 +195,42 @@ def _banner(asked, form, one, problems) -> tuple[dict | None, list | None]:
             paths[action] = None
             if value != "none" and not follow:
                 problems.append(f"which click {action}s?")
+            elif not follow:
+                _no_way(asked, chosen, answers, action, [c for c in settings if norm(c["label"]) not in opened], problems)
             continue
         box = value.partition(":")[0]
         first = [control(v) for v in form.get("reject_first", []) if v.partition(":")[0] == box] if action == REJECTS else []
         answers |= {c["label"]: NEITHER for c in first if c and c["label"] not in answers}
         paths[action] = boxes[box]["steps"] + [c for c in first if c] + [last]
-    controls = [{k: c[k] for k in ("type", "label", "aria") if k in c} for c in boxes[chosen]["controls"]]
-    return {"present": True, "controls": controls, "answers": answers, **paths}, follow
+    return {"present": True, "controls": controls, "answers": answers, **paths, "opened": sorted(opened)}, follow
+
+
+def _opened(asked, one, problems) -> set[str]:
+    """The settings whose screen Nick has really seen. He looks at the picture of
+    the whole window, because the program may not find every box."""
+    seen = set()
+    for o in asked["opened"]:
+        answer = one(f"shown.{_id(norm(o['label']))}") if o["picture"] else "no"
+        if answer == "yes":
+            seen.add(norm(o["label"]))
+        elif answer != "no":
+            problems.append(f"does the picture show what “{o['label']}” opens?")
+    return seen
+
+
+def _no_way(asked, chosen, answers, action, unseen, problems) -> None:
+    """ "There is no way to reject" means: nowhere, also not behind the settings."""
+    if unseen:
+        problems.append(f"“there is no way to {action}” cannot be confirmed: nobody has seen what “{unseen[0]['label']}” opens. "
+                        + ("The second look has been used, so please record this site as missing" if asked["second_look_used"]
+                           else "Please ask for the second look below"))
+    for name, box in asked["boxes"].items():
+        for c in box["controls"] if name == chosen or name[0] == "s" else ():
+            means = meaning(c["label"], c.get("aria", ""), answers)
+            if means == QUESTION:
+                problems.append(f"what does “{c['label']}” do? This must be known before “there is no way to {action}”")
+            elif means == action or (means == SAVES and action == REJECTS):
+                problems.append(f"“there is no way to {action}” is chosen, but “{c['label']}” is marked as one")
 
 
 def _notice(folder, asked, one, problems) -> dict | None:
@@ -265,26 +302,39 @@ button { font: inherit; padding: .6rem 1.6rem; margin-top: 2rem; } label { displ
 """
 
 
-def render(site: str, folder: Path, points: dict, asked: dict, form: dict, problems: list[str]) -> str:
-    look = points["look"]
+class Fields:
+    """The fields of a form, filled only with what was answered before."""
 
-    def given(name: str) -> list[str]:
-        return form.get(name) or []
+    def __init__(self, form: dict):
+        self.form = form
 
-    def radio(name: str, value: str, words: str) -> str:
-        on = " checked" if value in given(name) else ""
+    def given(self, name: str) -> list[str]:
+        return self.form.get(name) or []
+
+    def radio(self, name: str, value: str, words: str) -> str:
+        on = " checked" if value in self.given(name) else ""
         return f"<label><input type=radio name='{escape(name)}' value='{escape(value)}'{on}> {words}</label>"
 
-    def tick(name: str, value: str, words: str) -> str:
-        return radio(name, value, words).replace("type=radio", "type=checkbox")
+    def tick(self, name: str, value: str, words: str) -> str:
+        return self.radio(name, value, words).replace("type=radio", "type=checkbox")
 
-    def select(name: str, options: dict, empty: str = "(please choose)") -> str:
-        rows = "".join(f"<option value='{escape(v)}'{' selected' if v in given(name) else ''}>{escape(w)}</option>"
+    def select(self, name: str, options: dict, empty: str = "(please choose)") -> str:
+        rows = "".join(f"<option value='{escape(v)}'{' selected' if v in self.given(name) else ''}>{escape(w)}</option>"
                        for v, w in {"": empty, **options}.items())
         return f"<select name='{escape(name)}'>{rows}</select>"
 
-    def field(name: str, hint: str) -> str:
-        return f"<input type=text size=50 name='{escape(name)}' placeholder='{escape(hint)}' value='{escape((given(name) or [''])[0])}'>"
+    def field(self, name: str, hint: str) -> str:
+        return f"<input type=text size=50 name='{escape(name)}' placeholder='{escape(hint)}' value='{escape((self.given(name) or [''])[0])}'>"
+
+    def area(self, name: str, hint: str) -> str:
+        return f"<textarea name='{escape(name)}' rows=4 cols=70 placeholder='{escape(hint)}'>{escape((self.given(name) or [''])[0])}</textarea>"
+
+
+def render(site: str, folder: Path, points: dict, asked: dict, form: dict, problems: list[str]) -> str:
+    look = points["look"]
+
+    f = Fields(form)
+    radio, tick, select, field = f.radio, f.tick, f.select, f.field
 
     def picture(name: str | None, words: str) -> str:
         if not name or not (folder / name).is_file():
@@ -314,13 +364,26 @@ def render(site: str, folder: Path, points: dict, asked: dict, form: dict, probl
         + radio("banner", "unseen", "Yes, the picture shows one, but it is not in a box below")
     switches = "".join(tick("reject_first", f"{n}:{i}", escape(f"{c['label']} ({'screen' if n[0] == 's' else 'box'} {int(n[1:]) + 1})"))
                        for n, b in asked["boxes"].items() for i, c in enumerate(b["controls"]) if c["type"] in ("checkbox", "radio"))
+    for o in asked["opened"]:
+        label = escape(o["label"])
+        if o["picture"]:
+            banners.append(f"<div class=box><h3>The window after a click on “{label}”</h3>{picture(o['picture'], 'The settings')}"
+                           "<p>If it shows a way to reject that is in none of the boxes, stop here and tell the engineer.</p>"
+                           f"<p>Does this picture show what “{label}” opens? "
+                           f"{select('shown.' + _id(norm(o['label'])), {'yes': 'yes', 'no': 'no'})}</p></div>")
+        else:
+            banners.append(f"<div class=box><h3>“{label}” could not be opened</h3><p>{escape(o['problem'] or '')}</p></div>")
+    second = "<p>The second look has been used. This site gets no further look.</p>"
+    if not asked["second_look_used"]:
+        second = tick("follow", "yes", "A way to reject or accept may be behind the settings. Save this sheet now without confirming it; "
+                                       "the second look then opens every control marked as “opens the settings”.") \
+            + "<p class=small>A site gets only one second look. It also reads the privacy pages, so please fill in part 2 before you save.</p>"
     ways = ""
     if asked["boxes"]:
         ways = f"""<h3>The clicks</h3><p>Reject: {select(REJECTS, {'none': 'there is no way to reject', **clicks})}</p>
             {'<p>Switches to turn off before that:</p>' + switches if switches else ''}
             <p>Accept: {select(ACCEPTS, {'none': 'there is no way to accept', **clicks})}</p>
-            <p>Is the way to reject behind another screen that is not shown here? Then choose the control that opens it.
-            This needs one more look. {select('follow', clicks, '(no)')}</p>"""
+            {second}"""
 
     # 2. the notice
     parts = {"1": "the main privacy page", **{str(n): f"part {n} of the notice" for n in range(2, MAX_PARTS + 1)}}
@@ -387,13 +450,15 @@ def save(site: str, folder: Path, form: dict) -> tuple[bool, str]:
         return False, render(site, folder, points, asked, form, problems)
     if sheet["follow"]:
         write_json(folder / "sheet.json", sheet)
-        return True, "saved, not confirmed yet; next: look --again, to see the next screen"
+        return True, "saved, not confirmed yet; next: look --again, the second and last look, to see the settings"
     sheet["confirmed_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     write_json(folder / "sheet.json", sheet)
     unread = unread_parts(sheet, points)
     if unread:
         return True, (f"confirmed; but {unread} page(s) of the notice have not been read yet. A capture may find text "
-                      "nobody has decided on; look --again shows it first, for one more visit")
+                      "nobody has decided on. " + ("Then answer it on the sheet and capture again"
+                                                   if points["second_look_used"] else
+                                                   "look --again shows it first, as the second and last look"))
     return True, "confirmed; next: capture"
 
 
@@ -401,6 +466,12 @@ def serve(site: str, folder: Path, open_page=webbrowser.open) -> str:
     """Show the sheet until it is saved. Returns the message for the terminal."""
     points, sheet = what_to_answer(folder), read_json(folder / "sheet.json") or {}
     first = render(site, folder, points, questions(points, sheet), earlier_answers(sheet, points["look"]), [])
+    return serve_page(first, lambda form: save(site, folder, form), open_page)
+
+
+def serve_page(first: str, handle, open_page) -> str:
+    """Show a page with a form until it is answered. handle(form) returns whether
+    that was the end, and the next page to show or else the closing message."""
     secret, done, saved_it = "/" + secrets.token_urlsafe(16), [], threading.Event()
 
     class Handler(http.server.BaseHTTPRequestHandler):
@@ -425,7 +496,7 @@ def serve(site: str, folder: Path, open_page=webbrowser.open) -> str:
             if self.path != secret:
                 return self._answer("", 404)
             sent = self.rfile.read(int(self.headers["Content-Length"])).decode("utf-8")
-            saved, answer = save(site, folder, parse_qs(sent))
+            saved, answer = handle(parse_qs(sent))
             self._answer(f"<!DOCTYPE html><meta charset=utf-8><p>{escape(answer)}. You can close this page.</p>" if saved else answer)
             if saved:
                 done.append(answer)

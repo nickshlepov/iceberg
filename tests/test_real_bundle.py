@@ -123,13 +123,46 @@ def test_a_confirmed_second_domain_is_no_third_party():
 
 # --- visits that were not made ---
 
+NOT_MADE_SENTENCE = ("Not made: this visit did not take place, so its lists are empty. "
+                     "Empty lists here do not mean the visit recorded nothing.")
+
+
+def without_accept(record):
+    not_made(record, "after_accept", "no way to accept was offered")
+    record["sheet"]["banner"]["controls"] = record["banner"]["controls"] = record["banner"]["controls"][1:]
+
+
+@pytest.mark.parametrize("change, missing", [(without_banner, "RA"), (without_reject, "R"), (without_accept, "A")], ids=["no banner", "no reject", "no accept"])
+def test_the_reason_stays_in_the_capture_file(tmp_path, change, missing):
+    """The arms judge the banner; the bundle must not tell them why a visit is missing."""
+    bundle, page = written(tmp_path, record_with(change))
+    text = json.dumps(bundle)
+    for hint in ("no banner", "no cookie banner", "no way to", "offered", "not possible", "impossible"):
+        assert hint not in text
+    windows = [bundle["states"][v]["window"] for v in VISITS]
+    assert windows.count(NOT_MADE_SENTENCE) == len(missing) == page.count(NOT_MADE_SENTENCE)
+    # Nothing on the page for a person claims a click that did not happen.
+    for letter, name in (("R", "Reject"), ("A", "Accept")):
+        gone = letter in missing
+        assert (f"<h2>{name} visit</h2>\n<p class='window'>{NOT_MADE_SENTENCE}</p>" in page) == gone
+        for claim in (f"one clicking {name}", f"After clicking {name}", f"After you clicked {name}"):
+            assert (claim in page) != gone, claim
+    assert ("This visit was made: one without a choice" in page) == (missing == "RA")
+    assert page.count("held no cookies") == 0
+
+
+def test_page_of_a_site_with_all_visits_is_unchanged(tmp_path):
+    _, page = written(tmp_path, record_with())
+    assert "These visits were made: one without a choice on the cookie banner, one clicking Reject, one clicking Accept." in page
+    assert "Not made" not in page
+
 def test_not_made_is_never_after_reject(tmp_path):
     for change, visits in ((without_banner, ["after_reject", "after_accept"]), (without_reject, ["after_reject"])):
         bundle, page = written(tmp_path, record_with(change))
         for name in VISITS:
             state = bundle["states"][name]
             if name in visits:
-                assert state["window"].startswith("Not made: ") and state["cookies"] == state["third_parties"] == state["third_party_requests"] == []
+                assert state["window"] == NOT_MADE_SENTENCE and state["cookies"] == state["third_parties"] == state["third_party_requests"] == []
             else:
                 assert state["window"] == WINDOWS[name] and state["cookies"]
         assert "After you clicked Reject" not in page  # not even "your browser held no cookies"
@@ -166,6 +199,19 @@ def test_arms_and_baseline_read_it_unchanged(tmp_path, monkeypatch, change):
     log = json.loads(baseline.run_site("practice-01").read_text(encoding="utf-8"))
     assert log["outcome"] == "ok" and any(f["issue_type"] == "R4" for f in log["findings"])
     assert EVIDENCE_PATTERN  # the findings were checked against it in run_site
+
+
+def test_arms_load_a_bundle_without_a_privacy_page(tmp_path, monkeypatch):
+    """The same bundle as with a privacy page, except for the notice."""
+    bundle, _ = written(tmp_path, record_with(without_notice))
+    monkeypatch.setattr(arm_a, "BUNDLES_DIR", tmp_path)
+    text, png, digest = arm_a.load_bundle("practice-01")
+    loaded = json.loads(text)
+    assert loaded["notice"] == {"url": "No privacy page was found on this website.", "blocks": []}
+    assert {**loaded, "notice": None} == {**build_bundle(record_with(), PNG, REFERENCE)[0], "notice": None}
+    for content in (arm_a.user_content(text, png), arm_b.user_content(text, png)):
+        assert any("No privacy page was found on this website." in b.get("text", "") for b in content)
+    assert digest == hashlib.sha256((tmp_path / "practice-01" / "bundle.json").read_bytes()).hexdigest()
 
 
 # --- refusals ---

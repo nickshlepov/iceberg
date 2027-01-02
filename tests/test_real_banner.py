@@ -204,11 +204,19 @@ def test_meaning(label, aria, expected):
     ({"accept": [control("Save")], "answers": {"Save": "saves switches"}}, "does not accept"),
     ({"reject": [control("Accept"), control("Reject")]}, "itself a choice"),
     ({"reject": [control("Settings"), control("Reject")]}, "not answered"),
+    # "No way to reject" means nowhere: first somebody must have seen the settings.
+    ({"controls": [control("Accept"), control("Manage")], "answers": {"Manage": "opens settings"}, "reject": None}, "nobody has seen what 'Manage' opens"),
+    ({"controls": [control("Reject"), control("Manage")], "answers": {"Manage": "opens settings"}, "accept": None}, "nobody has seen what 'Manage' opens"),
 ])
 def test_incomplete_or_contradictory_sheets_are_refused(change, why):
     check_sheet(SIMPLE)
     with pytest.raises(SheetError, match=why):
         check_sheet({**copy.deepcopy(SIMPLE), **change})
+
+
+def test_no_way_to_reject_after_the_settings_were_seen():
+    check_sheet({"present": True, "controls": [control("Accept"), control("Manage")], "answers": {"Manage": "opens settings"},
+                 "accept": [control("Accept")], "reject": None, "opened": ["Manage"]})
 
 
 def test_close_button_labelled_as_reject_can_be_confirmed():
@@ -239,7 +247,7 @@ SECOND_SCREEN = box(
     button("Settings", f"fetch('http://{TRACKER}:PORT/x', {{mode: 'no-cors'}}); this.parentNode.innerHTML = document.getElementById('s').innerHTML"),
 ) + f"<template id=s>{WORDS}{button('Reject all')}{button('Save')}</template>"
 SECOND_SHEET = sheet("Accept", "Settings", accept=["Accept"], reject=["Settings", "Reject all"],
-                     Settings="neither", Save="saves switches")
+                     Settings="opens settings", Save="saves switches")
 
 
 def test_reject_on_a_second_screen(web):
@@ -250,15 +258,21 @@ def test_reject_on_a_second_screen(web):
     assert [r["phase"] for r in record["requests"] if r["host"] == TRACKER] == ["before_click"]
 
 
-def test_follow_shows_the_second_screen_without_choosing(web):
+def test_the_second_look_opens_settings_and_nothing_else(web):
     web.add(TOWN, "/", SECOND_SCREEN)
+    other = {**SECOND_SHEET, "controls": [control(n) for n in ("Accept", "Settings", "Help", "Save", "Reject all")],
+             "answers": {**SECOND_SHEET["answers"], "Help": "neither"}}
     with web.visit(QUICK) as visit:
         visit.open(web.url())
-        screen = follow(visit, SECOND_SHEET, [control("Settings")])
+        for label in ("Accept", "Reject all", "Save", "Help", "Never asked"):  # refused before anything is pressed
+            with pytest.raises(SheetError, match="opens the settings"):
+                follow(visit, other, control(label))
+        with pytest.raises(SheetError):  # marked, but not a control of the first screen
+            follow(visit, {**SECOND_SHEET, "controls": [control("Accept")]}, control("Settings"))
+        with pytest.raises(SheetError):  # a switch never opens settings
+            follow(visit, {**other, "controls": [control("Settings", "checkbox")]}, control("Settings", "checkbox"))
+        screen = follow(visit, SECOND_SHEET, control("Settings"))
         assert [c["label"] for c in screen[0].controls] == ["Reject all", "Save"]
-        for label in ("Reject all", "Save", "Never asked"):
-            with pytest.raises(SheetError):
-                follow(visit, SECOND_SHEET, [control(label)])
     assert "choice" not in {c["name"] for c in visit.record["cookies"]}
 
 

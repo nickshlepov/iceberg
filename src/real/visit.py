@@ -36,7 +36,7 @@ from playwright.sync_api import Error, sync_playwright
 
 from src.real.domains import OWN, SiteDomains
 
-VISIT_VERSION = "real-0.3.0"  # 0.3.0: operating system, signs of a block, distance scrolled
+VISIT_VERSION = "real-0.4.0"  # 0.4.0: the second look opens only settings; all looks are in the capture file
 
 # Playwright starts Chrome with a list of switched-off features. This is the
 # same list (1.63.0) without ThirdPartyStoragePartitioning, which separates the

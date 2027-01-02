@@ -8,7 +8,7 @@ field, so that the arms, the prompt and the rubric stay as they are. Where a rea
 site differs, the difference is expressed in the present fields:
 
   - A visit that was not made has empty lists, and its "window" says that it was
-    not made and why. The names of the three visits are part of the format.
+    not made, but not why. The names of the three visits are part of the format.
   - Without a banner the arms still need a picture. It is always the same one,
     src/real/no_banner.png, with one sentence on it.
   - Without a privacy page the notice has no blocks, and its "url" says so.
@@ -32,7 +32,7 @@ from src.bundle.page import CSS, TITLES, _banner, _notice, _state
 from src.capture.capture import REPO
 from src.real.banner import NEITHER, QUESTION, meaning
 from src.real.capture import NotReady, folder_of, last_capture
-from src.real.complete import BEFORE, VISITS, judge
+from src.real.complete import ACCEPT, BEFORE, REJECT, VISITS, judge
 from src.real.domains import OUTSIDE
 
 # The separate, locked list for real websites (plan, question 9; step 6). Until it
@@ -40,14 +40,14 @@ from src.real.domains import OUTSIDE
 REFERENCE_FILE = REPO / "data" / "reference" / "reference_real_v1.json"
 NO_BANNER_PICTURE = Path(__file__).with_name("no_banner.png")
 NO_NOTICE = "No privacy page was found on this website."
-NOT_MADE = {
-    "no banner": "Not made: no cookie banner was visible, so no choice was possible. "
-    "The lists are empty because there was no visit.",
-    "no way to reject was offered": "Not made: the banner offered no way to reject. "
-    "The lists are empty because there was no visit.",
-    "no way to accept was offered": "Not made: the banner offered no way to accept. "
-    "The lists are empty because there was no visit.",
-}
+# The same for every reason, so that the arms judge the banner themselves. The
+# reason stands only in the capture file (Nick's decision).
+NOT_MADE = ("Not made: this visit did not take place, so its lists are empty. "
+            "Empty lists here do not mean the visit recorded nothing.")
+# For the readable page: a heading or an introduction must not claim a click
+# that did not happen.
+NOT_MADE_TITLES = {REJECT: "Reject visit", ACCEPT: "Accept visit"}
+VISIT_WORDS = {BEFORE: "one without a choice on the cookie banner", REJECT: "one clicking Reject", ACCEPT: "one clicking Accept"}
 
 
 class BundleError(Exception):
@@ -103,7 +103,7 @@ def _answer(sheet: dict, control: dict) -> str:
 
 def _visit(name: str, entry: dict, reference: dict) -> dict:
     if "not_made" in entry:
-        return {"window": NOT_MADE[entry["not_made"]], "cookies": [], "third_parties": [], "third_party_requests": []}
+        return {"window": NOT_MADE, "cookies": [], "third_parties": [], "third_party_requests": []}
     seen = entry["record"]
     if name != BEFORE and seen["choice"]["state"] != name:
         raise BundleError(f"{name}: the choice was not verified")
@@ -128,8 +128,10 @@ def render_page(bundle: dict, png: bytes, digest: str, not_made: list[str]) -> s
     that would be untrue for a visit that was not made are different."""
     src, notice = bundle["source"], bundle["notice"]
     states = "\n".join(
-        f"\n<h2>{TITLES[name]}</h2>\n<p class='window'>{escape(state['window'])}</p>" if name in not_made else _state(name, state)
+        f"\n<h2>{NOT_MADE_TITLES[name]}</h2>\n<p class='window'>{escape(state['window'])}</p>" if name in not_made else _state(name, state)
         for name, state in bundle["states"].items())
+    made = [VISIT_WORDS[name] for name in VISITS if name not in not_made]
+    visits = f"{'This visit was' if len(made) == 1 else 'These visits were'} made: {', '.join(made)}."
     if notice["blocks"]:
         text = (f"<p class='window'>The text of <code>{escape(notice['url'])}</code>. Headings are kept; every sentence has a "
                 f"number (S1, S2, …) so it can be referred to exactly.</p>\n<div class='notice'>\n{_notice(notice)}\n</div>")
@@ -149,8 +151,7 @@ def render_page(bundle: dict, png: bytes, digest: str, not_made: list[str]) -> s
 (harness {escape(src['harness_version'])}, bundle format {escape(bundle['bundle_format'])}).</p>
 
 <p>This page shows what was recorded when this website was visited, each time in a fresh, empty
-browser. There are up to three visits: one without a choice on the cookie banner, one clicking Reject
-and one clicking Accept. Where a visit was not possible, the page says so. It states what was observed,
+browser. {visits} It states what was observed,
 and what the companies involved say about their own cookies and services. It does not weigh any of it.</p>
 
 <h2>Privacy notice</h2>

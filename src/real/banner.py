@@ -1,18 +1,20 @@
 """The consent banner of a real website: find it, press what Nick confirmed, check.
 
     look = observe(visit)                      proposes: which boxes look like a banner
-    follow(visit, sheet, steps)                shows a second screen Nick asked for
+    follow(visit, sheet, control)              opens the settings for the second look
     choose(visit, sheet, "reject", page_two)   the confirmed clicks, then all checks
 
 The sheet is what Nick confirmed for one site:
     {"present": True,
      "controls": [{"type": "button", "label": "Accept"}, ...],   first screen, in order
-     "answers": {"Reject non-essential": "reject", "Settings": "neither"},
+     "answers": {"Reject non-essential": "reject", "Settings": "opens settings"},
+     "opened": ["Settings"],     settings whose screen Nick has seen on a look
      "reject": [{"type": "button", "label": "Settings"}, {"type": ..., "label": ...}],
      "accept": [{"type": "button", "label": "Accept"}]}
-"reject" or "accept" is None if the banner offers no such way. Every label that
-is not on the rubric's word lists needs an answer:
-    "accept", "reject", "neither", or
+"reject" or "accept" is None if the banner offers no such way anywhere, so it is
+refused while a control opens settings that nobody has looked at. Every label
+that is not on the rubric's word lists needs an answer:
+    "accept", "reject", "neither", "opens settings", or
     "saves switches"  a button like "Save my choices"; it rejects only if every
                       switch is off, and that is checked at the click
 
@@ -34,9 +36,10 @@ from src.baseline.rules import _norm as norm
 PAGE_SCRIPT = Path(__file__).with_name("banner_page.js").read_text(encoding="utf-8")
 CLICK_SECONDS = 5
 
-ACCEPTS, REJECTS, NEITHER, SAVES, CLOSES, QUESTION = (
-    "accept", "reject", "neither", "saves switches", "close", "question")
-ANSWERS = (ACCEPTS, REJECTS, NEITHER, SAVES)
+ACCEPTS, REJECTS, NEITHER, SAVES, SETTINGS, CLOSES, QUESTION = (
+    "accept", "reject", "neither", "saves switches", "opens settings", "close", "question")
+ANSWERS = (ACCEPTS, REJECTS, NEITHER, SAVES, SETTINGS)
+SWITCHES = ("checkbox", "radio")
 _LISTED = {**{norm(w): ACCEPTS for w in ACCEPT}, **{norm(w): REJECTS for w in REJECT}}
 _CLOSE = {"×", "✕", "✖", "✗", "x", "close", "fermer", "dismiss"}
 
@@ -194,10 +197,14 @@ def check_sheet(sheet: dict) -> None:
     open_questions = [c["label"] for c, m in zip(controls, means) if m == QUESTION]
     if open_questions:
         raise SheetError(f"not answered yet: {', '.join(map(repr, open_questions))}")
+    opened = {norm(label) for label in sheet.get("opened") or []}
+    unseen = [c["label"] for c, m in zip(controls, means) if m == SETTINGS and norm(c["label"]) not in opened]
     for action, path in paths.items():
         if path is None:
             if action in means:
                 raise SheetError(f"the first screen has a way to {action}, but no clicks for it are confirmed")
+            if unseen:
+                raise SheetError(f"no way to {action} is confirmed, but nobody has seen what {unseen[0]!r} opens")
             continue
         if not path:
             raise SheetError(f"the clicks for {action} are empty")
@@ -267,14 +274,15 @@ def check_without_choice(visit, sheet: dict) -> dict:
     return seen
 
 
-def follow(visit, sheet: dict, steps: list[dict]) -> list[Banner]:
-    """Open a further screen for the look, by clicks Nick has named, and return
-    what is there. Never presses anything that makes a choice."""
-    answers = sheet.get("answers") or {}
-    for step in steps:
-        if meaning(step["label"], step.get("aria", ""), answers) != NEITHER:
-            raise SheetError(f"{step['label']!r} is not confirmed as a control that only opens a screen")
-        _click(visit, step)
+def follow(visit, sheet: dict, control: dict) -> list[Banner]:
+    """For the second look: press one control of the first screen that Nick has
+    marked as "opens settings", and return what is there then. Nothing else can
+    be pressed here, so a look never makes a choice."""
+    first_screen = _signature(sheet.get("controls") or [])
+    if (control["type"], norm(control["label"])) not in first_screen or control["type"] in SWITCHES \
+            or meaning(control["label"], control.get("aria", ""), sheet.get("answers")) != SETTINGS:
+        raise SheetError(f"{control['label']!r} is not confirmed as a control that opens the settings")
+    _click(visit, control)
     return find(visit)
 
 
@@ -327,12 +335,13 @@ def _expect(visit, sheet: dict, when: str) -> Banner | None:
     check = {"when": when, "as_confirmed": False}
     visit.record["banner_checks"].append(check)
     banners = find(visit)
+    check["changed"] = True  # from here on a failure means another banner, not a technical problem
     same = [b for b in banners if sheet["present"] and _signature(b.controls) == _signature(sheet["controls"])]
     if sheet["present"] and not same:
         raise ChoiceFailed(f"the confirmed banner was not there {when}")
     if not sheet["present"] and any(b.sure for b in banners):
         raise ChoiceFailed(f"a banner was there {when}, although 'no banner' is confirmed")
-    check["as_confirmed"] = True
+    check.update(as_confirmed=True, changed=False)
     return same[0] if same else None
 
 
