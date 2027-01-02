@@ -283,11 +283,18 @@ def build_town(web, banner=BANNER, home="", privacy=""):
         web.add(host, "/x")
 
 
+def look_entry(day=None, **more):
+    """One look in looks.json, which got through today unless told otherwise."""
+    return {"stamp": "L1", "day": day or capture_module._today(), "contact": True, "reached_sheet": True, "problem": None, "own_failure": None,
+            "robots_forbids": False, "settings_opened": [], **more}
+
+
 def confirm(web, folder, banner=SIMPLE, **more):
     """The files a look and a confirmed sheet leave behind."""
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "address.txt").write_text(web.url() + "\n", encoding="utf-8")
     write_json(folder / "look.json", {"stamp": "L1", "address": web.url(), "problem": None})
+    write_json(folder / "looks.json", {"looks": [look_entry()]})
     write_json(folder / "sheet.json", {
         "look": "L1", "home": web.url(), "confirmed_at": "2027-01-01T09:00:00+00:00", "banner": banner,
         "notice": {"present": True, "parts": [{"address": web.url(path="/privacy")}], "declined": []},
@@ -454,6 +461,7 @@ def test_a_stop_in_the_middle_leaves_an_incomplete_capture(web, tmp_path, monkey
     ("look.json", {"problem": "blocked"}, "new look"),
     ("look.json", {"address": "https://other.ca"}, "address has changed"),
     ("sheet.json", {"banner": {**SIMPLE, "reject": None}}, "cannot be used"),
+    ("looks.json", {"looks": [look_entry("2026-12-31")]}, "starts with a fresh look"),
 ])
 def test_no_capture_without_a_valid_sheet(tmp_path, monkeypatch, file, changes, why):
     fake = types.SimpleNamespace(url=lambda path="/": "https://x.ca" + path)

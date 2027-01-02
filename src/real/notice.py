@@ -39,6 +39,11 @@ MAX_PARTS = 5        # Nick's decision (Q5); the main page counts as one
 SHORT_LETTERS = 200  # less than this is more likely an empty or error page
 
 READ, NO_PAGE, INCOMPLETE = "read", "no privacy page", "incomplete"
+# Reasons that Nick's answers can settle on a capture that exists; see decide().
+LEFT, GONE, FURTHER, PDF, NO_TEXT, SHORT, LINKED = (
+    "passage(s) of text left over", "passage(s) marked as notice are not on the page", "link(s) that may lead to a further part are undecided",
+    "is a PDF; its text has to be copied into a file", "has no text", "the notice has very little text", "no privacy page is confirmed, but there is a link")
+UNREAD = "a page that was confirmed later has not been read in this capture"
 
 # What a link may lead to, by its label or address. Only a help in finding:
 # Nick decides which page counts (Q7). The first match counts.
@@ -170,8 +175,7 @@ def read_notice(visit, sheet: dict) -> dict:
         linked = {_key(link["address"]) for link in links}
         visit.close_evidence()  # from here on, nothing counts as the site's behaviour
         if not sheet["present"]:
-            reasons += [f"no privacy page is confirmed, but there is a link {c['label']!r}"
-                        for c in outcome["proposed"] if c["about"] in NOTICE_LIKE and _key(c["address"]) not in declined]
+            reasons += _linked(outcome["proposed"], declined)
         elif len(parts) > MAX_PARTS:
             reasons.append(f"the notice has {len(parts)} parts, more than {MAX_PARTS}")
         else:
@@ -183,7 +187,7 @@ def read_notice(visit, sheet: dict) -> dict:
                 outcome["blocks"] += [{**b, "part": number} for b in blocks]
                 reasons += [f"part {number}: {r}" for r in entry["reasons"]]
             if not reasons and not sheet.get("short") and _letters(outcome["blocks"]) < SHORT_LETTERS:
-                reasons.append("the notice has very little text")
+                reasons.append(SHORT)
     except ChoiceFailed as e:
         reasons.append(str(e))
     except Error as e:
@@ -204,20 +208,14 @@ def _read_part(visit, part, signatures, linked, known, declined) -> tuple[dict, 
 
     if part.get("pdf_text_file"):
         entry["source"] = "copied by hand from a PDF"
-        try:
-            text = Path(part["pdf_text_file"]).read_text(encoding="utf-8-sig")
-        except (OSError, UnicodeDecodeError) as e:
-            text = ""
-            reasons.append(f"the file with the copied text could not be read ({type(e).__name__})")
-        blocks = [{"kind": "paragraph", "level": None, "text": _plain(t)} for t in re.split(r"\n\s*\n", text) if t.strip()]
-        if not blocks and not reasons:
-            reasons.append("the file with the copied text is empty")
+        blocks, problem = _copied(part["pdf_text_file"])
+        reasons += problem
         return entry, blocks
 
     page = visit.open(address)
     settled = visit.record["reading"]["settling"][-1]["settled"]
     if _target(visit, address)["pdf"] or _is_pdf(visit):
-        reasons.append("is a PDF; its text has to be copied into a file")
+        reasons.append(PDF)
         return entry, []
     if not _loaded(page):
         reasons.append("did not load")
@@ -234,14 +232,28 @@ def _read_part(visit, part, signatures, linked, known, declined) -> tuple[dict, 
     linked |= {_key(link["address"]) for link in found["links"]} | {_key(f.url) for f in visit.page.frames}
     entry["undecided"], entry["other_links"] = _further(visit, found["links"], address, known | declined)
     if found["left_over"]:
-        reasons.append(f"{len(found['left_over'])} passage(s) of text left over")
+        reasons.append(f"{len(found['left_over'])} {LEFT}")
     if found["not_found"]:
-        reasons.append(f"{len(found['not_found'])} passage(s) marked as notice are not on the page")
+        reasons.append(f"{len(found['not_found'])} {GONE}")
     if entry["undecided"]:
-        reasons.append(f"{len(entry['undecided'])} link(s) that may lead to a further part are undecided")
+        reasons.append(f"{len(entry['undecided'])} {FURTHER}")
     if not found["blocks"]:
-        reasons.append("has no text")
+        reasons.append(NO_TEXT)
     return entry, found["blocks"]
+
+
+def _copied(file: str) -> tuple[list[dict], list[str]]:
+    """The text of a PDF that Nick has copied, and what is wrong with the file."""
+    try:
+        text = Path(file).read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as e:
+        return [], [f"the file with the copied text could not be read ({type(e).__name__})"]
+    blocks = [{"kind": "paragraph", "level": None, "text": _plain(t)} for t in re.split(r"\n\s*\n", text) if t.strip()]
+    return blocks, [] if blocks else ["the file with the copied text is empty"]
+
+
+def _linked(proposed: list[dict], declined: set) -> list[str]:
+    return [f"{LINKED} {c['label']!r}" for c in proposed if c["about"] in NOTICE_LIKE and _key(c["address"]) not in declined]
 
 
 def read_page(visit, signatures: list, part: dict, known: set = frozenset()) -> dict:
@@ -252,7 +264,7 @@ def read_page(visit, signatures: list, part: dict, known: set = frozenset()) -> 
     found = visit.page.evaluate(PAGE_SCRIPT, {"banners": _boxes(banners)})
     passages = found["passages"] + _missed(found) + _frame_texts(visit, banners, known)
     ignore, belongs = ({_plain(t) for t in part.get(k, [])} for k in ("ignore", "belongs"))
-    page = {"root": found["root"], "blocks": [], "left_over": [], "ignored": [], "skipped": [],
+    page = {"root": found["root"], "blocks": [], "left_over": [], "left_over_at": [], "ignored": [], "skipped": [],
             "pictures": found["pictures"], "links": found["links"]}
     for p in passages:
         place, text = p["place"], p["text"]
@@ -265,8 +277,84 @@ def read_page(visit, signatures: list, part: dict, known: set = frozenset()) -> 
             page["ignored"].append({"place": place, "text": text})
         else:
             page["left_over"].append({"place": place, "text": text})
+            # Where it stands, so that an answer given later can still put it in its place.
+            page["left_over_at"].append({"at": len(page["blocks"]), "kind": p["kind"], "level": p["level"]})
     page["not_found"] = sorted(belongs - {b["text"] for b in page["blocks"]})
     return page
+
+
+# --- answers given after the capture ---
+
+def decide(notice: dict, sheet: dict) -> dict:
+    """The notice of an existing capture with Nick's later answers. Nothing is
+    opened: what was left over is now notice or not, a further link is declined, a
+    PDF's text has been copied. Returns a new outcome; the old one is not changed."""
+    parts, declined = sheet.get("parts") or [], {_key(a) for a in sheet.get("declined", [])}
+    new = {**notice, "parts": [], "blocks": []}
+    # Reasons about the whole notice. What was read stays read, so an error stays, too.
+    reasons = [r for r in notice["reasons"] if not r.startswith(("part ", SHORT, LINKED, UNREAD)) and "parts, more than" not in r]
+    read = {_key(p["address"]): p for p in notice["parts"]}
+    if not sheet["present"]:
+        reasons += _linked(notice.get("proposed", []), declined)
+    if len(parts) > MAX_PARTS:
+        reasons.append(f"the notice has {len(parts)} parts, more than {MAX_PARTS}")
+    for number, part in enumerate(parts, 1):
+        entry = read.get(_key(part["address"]))
+        if entry is None:
+            reasons.append(UNREAD)
+            continue
+        entry, blocks = _decide_part(entry, [b for b in notice["blocks"] if b["part"] == entry["number"]], part, declined | {_key(p["address"]) for p in parts})
+        new["parts"].append({**entry, "number": number})
+        new["blocks"] += [{**b, "part": number} for b in blocks]
+        reasons += [f"part {number}: {r}" for r in entry["reasons"]]
+    if parts and not reasons and not sheet.get("short") and _letters(new["blocks"]) < SHORT_LETTERS:
+        reasons.append(SHORT)
+    return {**new, "reasons": reasons, "result": INCOMPLETE if reasons else READ if sheet["present"] else NO_PAGE}
+
+
+def _decide_part(entry: dict, blocks: list[dict], part: dict, answered: set) -> tuple[dict, list[dict]]:
+    settled = (LEFT, GONE, FURTHER, NO_TEXT, *((PDF,) if part.get("pdf_text_file") else ()))
+    entry = {**entry, "reasons": [r for r in entry["reasons"] if not r.endswith(settled)]}
+    if part.get("pdf_text_file"):
+        blocks, problem = _copied(part["pdf_text_file"])
+        entry.update(source="copied by hand from a PDF", reasons=entry["reasons"] + problem)
+        return entry, blocks
+    ignore, belongs = ({_plain(t) for t in part.get(k, [])} for k in ("ignore", "belongs"))
+    left, at, ignored, taken, whole = [], [], list(entry.get("ignored", [])), {}, []
+    for p, where in zip(entry["left_over"], entry.get("left_over_at", [])):
+        if p["text"] in belongs and p["place"] not in CANNOT_BELONG:
+            taken.setdefault(where["at"], []).append({"kind": where["kind"], "level": where["level"], "text": p["text"]})
+        elif p["text"] in ignore:
+            ignored.append(p)
+        else:
+            left.append(p)
+            at.append(where)
+    places = [0] * (len(blocks) + 1)  # how far a passage that is still open moves down
+    for i in range(len(blocks) + 1):
+        places[i] = len(whole)
+        whole += taken.get(i, []) + blocks[i:i + 1]
+    at = [{**w, "at": places[w["at"]] + len(taken.get(w["at"], []))} for w in at]
+    gone = sorted(belongs - {b["text"] for b in whole}) if "not_found" in entry else []
+    undecided = [u for u in entry.get("undecided", []) if _key(u["address"]) not in answered]
+    entry.update(left_over=left, left_over_at=at, ignored=ignored, undecided=undecided, not_found=gone)
+    entry["reasons"] += [f"{len(x)} {words}" for x, words in ((left, LEFT), (gone, GONE), (undecided, FURTHER)) if x]
+    if not whole and not entry["reasons"]:
+        entry["reasons"].append(NO_TEXT)
+    return entry, whole
+
+
+def answerable(notice: dict) -> bool:
+    """Could answers alone make this notice complete? Not if a page did not load or
+    is empty; but a page whose whole text was left over has "no text" as well."""
+    other = [r for r in notice["reasons"] if not r.endswith(NO_TEXT)]
+    return all(r.endswith((LEFT, GONE, FURTHER, PDF, SHORT)) or r.startswith(LINKED) for r in other) and bool(other or not notice["reasons"])
+
+
+def open_points(notice: dict, answered: bool) -> bool:
+    """Is there a question about the notice without an answer? That the text is
+    short is a tick on the sheet: once the sheet was saved again, it is answered."""
+    asked = (LEFT, FURTHER, PDF) + (() if answered else (SHORT, GONE))
+    return any(r.endswith(asked) or r.startswith(LINKED) for r in notice["reasons"])
 
 
 def _missed(found: dict) -> list[dict]:

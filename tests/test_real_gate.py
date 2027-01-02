@@ -16,9 +16,9 @@ from src.real.complete import judge
 from src.real.differences import day_of
 from src.real.domains import SiteDomains
 from src.real.gate import (FileProblem, check_answers, check_seen, compare_text, outcome, own_folder, read_cookie_names, read_export, read_text,
-                           render_result, render_seen, result_of, save_result, save_seen, serve_gate, to_tick, version_of)
+                           r1_field, render_result, render_seen, result_of, save_result, save_seen, serve_gate, to_tick, version_of)
 from tests.test_real_complete import good_record
-from tests.test_real_differences import FIRST, SECOND, cookie, request, seen
+from tests.test_real_differences import FIRST, SECOND, cookie, request, seen, text_changed
 from tests.test_real_visit import windowless
 
 DAY = day_of(FIRST)
@@ -63,6 +63,11 @@ def site(folder, change=None, second=None):
 def on_that_day(monkeypatch):
     monkeypatch.setattr(capture_module, "_today", lambda: DAY)
     monkeypatch.setattr(gate, "_today", lambda: DAY)
+
+
+def no_page(address):
+    """Where a refusal is expected. Without this the test would wait for an answer for ever."""
+    pytest.fail("a page was opened")
 
 
 def locked(folder, own, **changes):
@@ -128,7 +133,10 @@ def test_both_pages_in_a_browser(tmp_path):
         threading.Event().wait(0.1)
     assert messages == ["saved: the site passes"]
     with pytest.raises(NotReady, match="finished"):
-        serve_gate("gate-01", tmp_path, lambda u: None)
+        serve_gate("gate-01", tmp_path, no_page)
+    for step in ("look", "capture"):  # another visit could only change the result
+        with pytest.raises(NotReady, match="finished"):
+            capture_module.check_may_contact("gate-01", tmp_path, step)
 
 
 # --- page 1 ---
@@ -153,6 +161,54 @@ def test_page_1_shows_nothing_of_the_capture(tmp_path):
     assert not (own / "seen.json").exists()  # nothing is locked while a file is missing
     assert "accept.har is missing" in page and "google" not in page and "_ga" not in page
     assert " checked" not in render_seen("gate-01", own, {}, []) and " selected" not in render_seen("gate-01", own, {}, [])
+
+
+def test_the_instructions_ask_for_a_fresh_profile(tmp_path):
+    page = render_seen("gate-01", tmp_path, {}, [])
+    assert "a guest profile, or the “Gate” profile" in page and "Never your usual one" in page
+
+
+def test_page_1_can_be_redone_until_the_result_is_open(tmp_path):
+    own = site(tmp_path)
+    later = tmp_path / "captures" / "2027-01-04T170000Z.json"
+    second = later.read_bytes()
+    later.unlink()  # no second capture yet, so page 2 cannot open
+    with pytest.raises(NotReady, match="nothing to redo"):
+        serve_gate("gate-01", tmp_path, no_page, redo="too early")
+    before = locked(tmp_path, own)
+    with pytest.raises(NotReady, match="give the reason"):
+        serve_gate("gate-01", tmp_path, no_page, redo=" ")
+    assert (own / "seen.json").exists()
+    gate.redo_seen(own, "wrong file")
+    archived = json.loads((own / "seen-1.json").read_text(encoding="utf-8"))
+    assert {k: archived[k] for k in before} == before and archived["reason"] == "wrong file" and archived["redone_at"]
+    assert not (own / "seen.json").exists() and own_folder(tmp_path) == own
+    locked(tmp_path, own, banner="yes")
+    gate.redo_seen(own, "again")
+    assert len(gate.redone(own)) == 2
+    later.write_bytes(second)
+    saved, page = save_seen("gate-01", tmp_path, own, form(SAW))
+    assert not saved and "2. The result" in page and (own / "opened.json").exists()
+    kept = (own / "seen.json").read_bytes()
+    with pytest.raises(NotReady, match="can no longer be redone"):
+        serve_gate("gate-01", tmp_path, no_page, redo="I saw the result")
+    assert (own / "seen.json").read_bytes() == kept and len(gate.redone(own)) == 2
+    (own / "seen.json").unlink()  # also not by deleting the file
+    with pytest.raises(NotReady, match="cannot be filled in again"):
+        serve_gate("gate-01", tmp_path, no_page)
+    assert "not saved" in save_seen("gate-01", tmp_path, own, form(SAW))[1] and not (own / "seen.json").exists()
+
+
+def test_changed_files_say_whether_a_redo_is_still_possible(tmp_path):
+    own = site(tmp_path)
+    seen_before = locked(tmp_path, own)
+    (own / "privacy.txt").write_text("Another text", encoding="utf-8")
+    with pytest.raises(NotReady) as closed:  # locked() has opened page 2
+        result_of(tmp_path, own, seen_before)
+    (own / "opened.json").unlink()
+    with pytest.raises(NotReady) as still_open:
+        result_of(tmp_path, own, seen_before)
+    assert "--redo" not in str(closed.value) and "--redo" in str(still_open.value)
 
 
 def test_only_the_files_of_possible_visits_are_needed(tmp_path):
@@ -182,7 +238,7 @@ def test_page_1_can_be_saved_before_the_second_capture(tmp_path):
     saved, message = save_seen("gate-01", tmp_path, own, form(SAW))
     assert saved and "comes later" in message and "two captures" in message
     with pytest.raises(NotReady, match="two captures"):
-        serve_gate("gate-01", tmp_path, lambda u: None)
+        serve_gate("gate-01", tmp_path, no_page)
 
 
 # --- Nick's files ---
@@ -273,7 +329,8 @@ def test_the_nearer_capture_is_compared(tmp_path):
     found, own = result(tmp_path, lambda r: None, second)
     assert found["compared_with"] == "2027-01-04T150000Z" and found["minutes_after_capture"] == 20 and found["pair"]["result"] == "different"
     later = export("https://x.ca/", when="2027-01-04T11:50:00-05:00")
-    (own / "seen.json").unlink()
+    for name in ("seen.json", "opened.json"):
+        (own / name).unlink()
     found, _ = result(tmp_path, lambda r: None, second, files={"before.har": later})
     assert found["compared_with"] == "2027-01-04T170000Z" and found["minutes_after_capture"] == -10
 
@@ -299,8 +356,30 @@ def unsettled(r):
     seen(r)["settling"][0]["settled"] = False
 
 
-def extra(r):
+def extra(r):  # a small difference: nobody knows this cookie
+    seen(r)["cookies"].append(cookie("colour"))
+
+
+def tracker(r):
     seen(r)["cookies"].append(cookie("_ga_X1"))
+
+
+def other_button(r):
+    for where in (r["banner"], r["sheet"]["banner"]):
+        where["controls"][1]["label"] = "Refuse"
+
+
+TOUCHES = "the changed text touches R1"
+SMALL = {"second_text": "harmless"}
+
+
+def answered(found, answers):
+    answers = dict(answers)
+    touches = answers.pop(TOUCHES, None)
+    given = {**GOOD, "explained": "seen", **{f"cookie.{c['id']}": "yes" for c in to_tick(found)}, **answers}
+    if touches:
+        given |= {r1_field(d): touches for d in found["pair"]["differences"]}
+    return form(given)
 
 
 @pytest.mark.parametrize("change, second, answers, why", [
@@ -314,11 +393,16 @@ def extra(r):
     (unsettled, None, {"marked": "incomplete"}, "cannot give the same picture"),
     (None, unsettled, {}, "cannot give the same picture"), (None, unsettled, {"second": "website"}, "cannot give the same picture"),
     (None, None, {"second": "website"}, "do not differ"),
-    (None, extra, {}, "explain the differences"),
+    (None, extra, {}, "explain the differences between the two captures"),
+    (None, extra, {"second": "website"}, "explain the differences between the two captures"),
+    (None, tracker, SMALL, "can never pass with an explanation"), (None, other_button, SMALL, "can never pass with an explanation"),
+    (None, text_changed, {**SMALL, TOUCHES: "yes"}, "can never pass with an explanation"),
+    (None, text_changed, SMALL, "does each changed passage"),
+    (None, text_changed, {"second": "no"}, "does each changed passage"),
 ])
 def test_answers_that_are_open_or_contradict(tmp_path, change, second, answers, why):
     found, own = result(tmp_path, change, second or (lambda r: None) if change is None else change)
-    given = form({**GOOD, **answers})
+    given = answered(found, answers)
     assert any(why in p for p in check_answers(found, given)), check_answers(found, given)
     saved, page = save_result("gate-01", tmp_path, own, {**given, "version": [version_of(found)]})
     assert not saved and "Not saved yet" in page and not (own / "gate.json").exists()
@@ -326,9 +410,11 @@ def test_answers_that_are_open_or_contradict(tmp_path, change, second, answers, 
 
 @pytest.mark.parametrize("change, second, answers, passes, silent, words", [
     (None, None, {}, True, False, "passes"),
-    (None, extra, {"explained": "harmless"}, True, False, "passes"),
-    (None, extra, {"second": "website", "explained": "a rotating banner"}, True, False, "passes"),
-    (None, extra, {"second": "no", "explained": "unclear"}, False, False, "same picture"),
+    (None, extra, SMALL, True, False, "passes"),
+    (None, text_changed, {**SMALL, TOUCHES: "no"}, True, False, "passes"),
+    # The ordinary browser varies too: that rule stays, also for a tracker.
+    (None, tracker, {"second": "website", "second_text": "a rotating banner"}, True, False, "passes"),
+    (None, tracker, {"second": "no"}, False, False, "same picture"),
     (None, None, {"missed": "yes", "missed_text": "a tracker", "marked": "wrongly"}, False, True, "SILENT FAILURE"),
     (None, None, {"marked": "wrongly"}, False, False, "but wrongly"),
     (unsettled, unsettled, {"second": "no", "marked": "incomplete"}, False, False, "open failure"),
@@ -336,11 +422,31 @@ def test_answers_that_are_open_or_contradict(tmp_path, change, second, answers, 
 ])
 def test_when_a_site_passes(tmp_path, change, second, answers, passes, silent, words):
     found, own = result(tmp_path, change or (lambda r: None), second)
-    saved, message = save_result("gate-01", tmp_path, own, form({**GOOD, **answers}, version=version_of(found)))
+    given = answered(found, answers)
+    saved, message = save_result("gate-01", tmp_path, own, {**given, "version": [version_of(found)]})
     assert saved and words in message, message
     kept = json.loads((own / "gate.json").read_text(encoding="utf-8"))
-    assert (kept["passes"], kept["silent_failure"]) == (passes, silent) == (outcome(found, form({**GOOD, **answers}))["passes"], silent)
+    assert (kept["passes"], kept["silent_failure"]) == (passes, silent) == (outcome(found, given)["passes"], silent)
+    # Only a small difference that Nick explained counts as one.
+    assert kept["by_explanation"] is (answers.get("second_text") == "harmless")
+    if "second_text" in answers:
+        assert kept["answers"]["second_text"] == [answers["second_text"]]
     assert "x.ca" not in message
+
+
+def test_an_explanation_never_lets_a_tracker_pass(tmp_path):
+    """Also not if the answers reach the rule without the check before it."""
+    found, _ = result(tmp_path, lambda r: None, tracker)
+    assert not outcome(found, answered(found, SMALL))["passes"]
+    page = render_result("gate-01", found, {}, [], "v")
+    assert "no, never" in page and "Touches one of them?" not in page
+
+
+def test_changed_text_is_asked_about(tmp_path):
+    found, _ = result(tmp_path, lambda r: None, text_changed)
+    page = render_result("gate-01", found, {}, [], "v")
+    assert "Touches one of them?" in page and " selected" not in page
+    assert len({r1_field(d) for d in found["pair"]["differences"]}) == 2
 
 
 def test_an_answer_to_an_older_result_is_refused(tmp_path):
@@ -374,9 +480,10 @@ def test_folder_of_a_visit(tmp_path, monkeypatch):
 
 def test_the_command(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(capture_module, "folder_of", lambda name: tmp_path)
-    monkeypatch.setattr(gate, "serve_gate", lambda name, folder: f"{name} served")
-    assert main(["gate", "gate-11"]) == 0 and "gate-11 served" in capsys.readouterr().out
+    monkeypatch.setattr(gate, "serve_gate", lambda name, folder, redo: f"{name} served, {redo}")
+    assert main(["gate", "gate-11"]) == 0 and "gate-11 served, None" in capsys.readouterr().out
+    assert main(["gate", "gate-11", "--redo", "wrong file"]) == 0 and "gate-11 served, wrong file" in capsys.readouterr().out
     monkeypatch.undo()
     write_json(tmp_path / "missing.json", {})
     with pytest.raises(NotReady, match="missing"):
-        serve_gate("gate-01", tmp_path, lambda u: None)
+        serve_gate("gate-01", tmp_path, no_page)

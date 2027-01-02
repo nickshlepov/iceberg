@@ -14,12 +14,12 @@ from playwright.sync_api import sync_playwright
 from src.real import bundle as bundle_module
 from src.real import capture as capture_module
 from src.real import sheets
-from src.real.capture import PAUSE_SECONDS, NotReady, folder_of, look_site, main, what_to_answer, write_json
+from src.real.capture import PAUSE_SECONDS, NotReady, folder_of, look_site, main, stand_of, what_to_answer, write_json
 from src.real.notice import _key
 from src.real.sheets import _id, build_sheet, earlier_answers, questions, render, save, serve, version_of
 from src.real.visit import Limits
 from tests.test_real_banner import WORDS, box, button
-from tests.test_real_complete import (BANNER, FOOTER, build_town, options, run, script_missing, similar_domain,  # noqa: F401
+from tests.test_real_complete import (BANNER, FOOTER, build_town, look_entry, options, run, script_missing, similar_domain,  # noqa: F401
                                       text_left_over, web)
 from tests.test_real_notice import CHARSET
 from tests.test_real_visit import TOWN, TRACKER, WIDGET, windowless
@@ -111,25 +111,36 @@ def with_settings(*inside):
     return box(button("Accept"), button("Options", "this.parentNode.innerHTML = document.getElementById('s').innerHTML")) + second
 
 
-def looked_twice(web, folder, banner):
-    """First look, the wish for the second, the second look. Returns it and the page's fields."""
+@pytest.fixture
+def day(monkeypatch):
+    """day[0] is today."""
+    today = ["2027-01-04"]
+    monkeypatch.setattr(capture_module, "_today", lambda: today[0])
+    monkeypatch.setattr(sheets, "_today", lambda: today[0])
+    return today
+
+
+def good(web):  # noqa: F811
+    return {"banner": "b0", "reject": "b0:1", "accept": "b0:0", "notice": "yes", role(web.url(path="/privacy")): "1"}
+
+
+def looked_twice(web, folder, banner, day):
+    """First look, the wish to see the settings, the next day's look. Returns it and the page's fields."""
     build_town(web, banner)
     address(web, folder)
-    look(folder)
+    assert look(folder)["opened"] == []  # a first look presses nothing
     fields = {"banner": "b0", "accept": "b0:0", "notice": "yes", role(web.url(path="/privacy")): "1", OPTIONS: "opens settings"}
     # "No way to reject" is refused as long as nobody has seen what Options opens.
     saved, page = answer(folder, **fields, reject="none")
-    assert not saved and "nobody has seen what “Options” opens. Please ask for the second look" in page
+    assert not saved and "nobody has seen what “Options” opens. Please ask below" in page
     saved, message = answer(folder, **fields, follow="yes")
-    assert saved and "not confirmed yet" in message
-    return look(folder, again=True), fields
+    assert saved and "not confirmed yet; next: a look on another day" in message
+    day[0] = "2027-01-05"
+    return look(folder), fields
 
 
-def test_reject_on_a_second_screen_needs_a_second_look(web, tmp_path):  # noqa: F811
-    with pytest.raises(NotReady, match="leave out --again"):
-        address(web, tmp_path)
-        look(tmp_path, again=True)
-    found, fields = looked_twice(web, tmp_path, with_settings(button("Reject all"), button("Save")))
+def test_reject_on_a_second_screen_needs_another_look(web, tmp_path, day):  # noqa: F811
+    found, fields = looked_twice(web, tmp_path, with_settings(button("Reject all"), button("Save")), day)
     assert [[c["label"] for c in s["controls"]] for s in found["screens"]] == [["Reject all", "Save"]]
     assert (tmp_path / "look-settings-0.png").read_bytes().startswith(b"\x89PNG")
     with pytest.raises(NotReady, match="confirm the sheet|not confirmed"):
@@ -138,29 +149,30 @@ def test_reject_on_a_second_screen_needs_a_second_look(web, tmp_path):  # noqa: 
     assert form["banner"] == ["b0"] and "follow" not in form  # the wish was met, the rest is kept
     saved, page = answer(tmp_path, **fields, reject="s0:0")
     assert not saved and "does the picture show what “Options” opens?" in page
-    saved, message = answer(tmp_path, **fields, reject="s0:0", **{SHOWN: "yes"})
+    fields |= {"reject": "s0:0", SHOWN: "yes"}
+    saved, message = answer(tmp_path, **fields)
     assert saved and message == "confirmed; next: capture", message
     record = run(tmp_path)
     assert record["verdict"]["whole"]["complete"], record["verdict"]
     assert record["visits"]["after_reject"]["record"]["choice"]["clicks"] == ["Options", "Reject all"]
     assert [c["label"] for c in record["banner"]["controls"]] == ["Accept", "Options"]  # the first screen only
-    # Both looks are in the capture file, and there is no third one.
-    assert [(x["second"], x["reached_sheet"], x["settings_opened"]) for x in record["looks"]] == [(False, True, []), (True, True, ["Options"])]
-    for again in (True, False):
-        with pytest.raises(NotReady, match="no further look"):
-            look(tmp_path, again=again)
+    # Both looks are in the capture file; the day before counted as an attempt.
+    assert [(x["day"], x["reached_sheet"], x["settings_opened"]) for x in record["looks"]] == [("2027-01-04", True, []), ("2027-01-05", True, ["Options"])]
+    assert stand_of("practice-01", tmp_path)["needed"] == 2
+    # A later attempt opens the same settings again, without being asked.
+    day[0] = "2027-01-06"
+    assert look(tmp_path)["opened"][0]["label"] == "Options"
 
 
-def test_no_way_to_reject_anywhere_is_not_made(web, tmp_path):  # noqa: F811
-    found, fields = looked_twice(web, tmp_path, with_settings("<label><input type=checkbox checked disabled>Necessary</label>", button("Back")))
+def test_no_way_to_reject_anywhere_is_not_made(web, tmp_path, day):  # noqa: F811
+    found, fields = looked_twice(web, tmp_path, with_settings("<label><input type=checkbox checked disabled>Necessary</label>", button("Back")), day)
     assert [c["label"] for c in found["screens"][0]["controls"]] == ["Necessary", "Back"]
     inside = {f"means.{_id('necessary')}": "neither", f"means.{_id('back')}": "neither"}
     for changes, why in [
-        ({SHOWN: "no", **inside}, "The second look has been used, so please record this site as missing"),
+        ({SHOWN: "no", **inside}, "nobody has seen what “Options” opens"),
         ({SHOWN: "yes"}, "what does “Necessary” do?"),
         ({SHOWN: "yes", **inside, f"means.{_id('back')}": "saves switches"}, "but “Back” is marked as one"),
         ({SHOWN: "yes", **inside, f"means.{_id('back')}": "reject"}, "but “Back” is marked as one"),
-        ({SHOWN: "yes", **inside, "follow": "yes"}, "no further look"),
     ]:
         saved, page = answer(tmp_path, **fields, reject="none", **changes)
         assert not saved and why in page, why
@@ -170,26 +182,30 @@ def test_no_way_to_reject_anywhere_is_not_made(web, tmp_path):  # noqa: F811
     assert record["visits"]["after_reject"] == {"not_made": "no way to reject was offered"}
 
 
-def test_a_banner_that_changes_after_the_second_look_makes_a_missing_site(web, tmp_path, monkeypatch):  # noqa: F811
-    build_town(web)
+def test_a_changed_banner_is_one_failed_attempt(web, tmp_path, day, monkeypatch):  # noqa: F811
+    """A website that alternates between two banners: three attempts, then missing."""
     address(web, tmp_path)
-    look(tmp_path)
-    fields = {"banner": "b0", "reject": "b0:1", "accept": "b0:0", "notice": "yes", role(web.url(path="/privacy")): "1"}
-    assert answer(tmp_path, **fields)[0]
-    build_town(web, box(button("Reject"), button("Accept")))
-    record = run(tmp_path)  # changed once: the second look is still possible
-    assert not record["verdict"]["whole"]["complete"] and not (tmp_path / "missing.json").exists()
-    look(tmp_path, again=True)
-    fields |= {"reject": "b0:0", "accept": "b0:1"}
-    assert answer(tmp_path, **fields)[0]
-    web.add(TOWN, "/", "Sorry.", status=403)  # blocked is not "changed"
-    run(tmp_path)
-    assert not (tmp_path / "missing.json").exists()
-    build_town(web)  # changed again
-    run(tmp_path)
+    one, other = BANNER, box(button("Reject"), button("Accept"))
+    for number, day[0] in enumerate(("2027-01-04", "2027-01-05", "2027-01-06"), 1):
+        assert not (tmp_path / "missing.json").exists()
+        first, then = (one, other) if number % 2 else (other, one)
+        build_town(web, first)
+        look(tmp_path)
+        with pytest.raises(NotReady, match="one look per attempt day"):
+            look(tmp_path)
+        clicks = {"reject": "b0:1", "accept": "b0:0"} if first is one else {"reject": "b0:0", "accept": "b0:1"}
+        assert answer(tmp_path, **{**good(web), **clicks})[0]
+        build_town(web, then)
+        assert not run(tmp_path)["verdict"]["whole"]["complete"]
+        assert stand_of("practice-01", tmp_path)["failed"] == number
+        if number < 3:
+            for step in (run, look):
+                with pytest.raises(NotReady, match="on another day"):
+                    step(tmp_path)
     missing = json.loads((tmp_path / "missing.json").read_text(encoding="utf-8"))
-    assert "changed again" in missing["reason"] and missing["capture"] and len(missing["looks"]) == 2
+    assert missing["reason"] == "banner-alternates" and missing["by"] == "the program"
     monkeypatch.setattr(capture_module, "Visit", lambda *a, **k: pytest.fail("a missing site was visited"))
+    day[0] = "2027-01-07"
     for step in (run, look):
         with pytest.raises(NotReady, match="recorded as missing"):
             step(tmp_path)
@@ -208,82 +224,76 @@ def test_everything_open_is_asked_and_the_answers_count(web, tmp_path):  # noqa:
     assert not saved and "is this text a part of the notice? “We sell data.”" in page and "does this domain belong" in page
     asked, _ = asked_of(tmp_path)
     fields |= {f"text.{next(iter(asked['texts']))}": "belongs", "domain.town-pools.localhost": "outside"}
-    saved, _ = answer(tmp_path, **fields)
-    assert saved
-    record = run(tmp_path)
-    assert {o["condition"] for o in record["verdict"]["whole"]["open"]} == {9}  # the failure was not ticked
-    # Answers given before are asked again, and not lost when the sheet is saved once more.
-    asked, _ = asked_of(tmp_path)
-    assert [t["text"] for t in asked["texts"].values()] == ["We sell data."] and asked["domains"] == ["town-pools.localhost"]
-    assert answer(tmp_path, **fields, **{f"failure.{_id(a)}": "yes" for a in asked["failures"]})[0]
+    saved, page = answer(tmp_path, **fields)
+    assert not saved and "fail in your ordinary browser, too?" in page  # an open question is never a "no"
+    gone = f"failure.{_id(asked['failures'].popitem()[0])}"
+    with pytest.raises(NotReady, match="not confirmed"):
+        run(tmp_path)  # no capture before every question is answered
+    assert answer(tmp_path, **fields, **{gone: "yes"})[0]
     record = run(tmp_path)
     assert record["verdict"]["whole"]["complete"], record["verdict"]
     assert record["visits"]["before_choice"]["record"]["notice"]["blocks"][-1]["text"] == "We sell data."
+    # Answers given before are asked again, and not lost when the sheet is saved once more.
+    asked, _ = asked_of(tmp_path)
+    assert [t["text"] for t in asked["texts"].values()] == ["We sell data."] and asked["domains"] == ["town-pools.localhost"]
+    assert list(asked["failures"]) == [f"http://{TOWN}/gone.js"]
+    # "It loads in my browser" makes the same capture incomplete, and nothing waits any more.
+    saved, message = answer(tmp_path, **fields, **{gone: "no"})
+    assert saved and "is now INCOMPLETE" in message
+    with pytest.raises(NotReady, match="today's attempt has failed"):
+        run(tmp_path)
 
 
-def test_what_only_the_capture_saw_is_asked_too(web, tmp_path):  # noqa: F811
+def test_what_only_the_capture_saw_is_settled_on_that_capture(web, tmp_path, day, monkeypatch):  # noqa: F811
     build_town(web, box(button("Accept", "document.getElementById('b').remove(); document.cookie = 'choice=1; path=/'; "
                                          "document.body.append(Object.assign(document.createElement('script'), {src: '/late.js'}))"),
                         button("Reject")))
     address(web, tmp_path)
     look(tmp_path)
-    assert answer(tmp_path, **{"banner": "b0", "reject": "b0:1", "accept": "b0:0", "notice": "yes", role(web.url(path="/privacy")): "1"})[0]
-    assert {o["condition"] for o in run(tmp_path)["verdict"]["whole"]["open"]} == {9}
+    assert answer(tmp_path, **good(web))[0]
+    # Only after the look: a script that fails, hidden text, a domain with a similar name.
+    for breach in (text_left_over, similar_domain):
+        breach(web, tmp_path)
+    record = run(tmp_path)
+    assert {o["condition"] for o in record["verdict"]["whole"]["open"]} == {9, 10, 11}
+    for step in (run, look):  # answers first, not another visit
+        with pytest.raises(NotReady, match="waits for your answers"):
+            step(tmp_path)
+    monkeypatch.setattr(capture_module, "Visit", lambda *a, **k: pytest.fail("an answer needed a visit"))
     asked, _ = asked_of(tmp_path)
-    assert list(asked["failures"]) == [f"http://{TOWN}/late.js"]
+    assert list(asked["failures"]) == [f"http://{TOWN}/late.js"] and asked["domains"] == ["town-pools.localhost"]
+    fields = {**good(web), f"failure.{_id(f'http://{TOWN}/late.js')}": "yes", "domain.town-pools.localhost": "own", "reason.town-pools.localhost": "its pools"}
+    fields |= {f"text.{next(iter(asked['texts']))}": "belongs"}
+    day[0] = "2027-01-09"  # also days later
+    saved, page = answer(tmp_path, **{**fields, "reject": "b0:0", "accept": "b0:1"})
+    assert not saved and "the answers about the banner can no longer be changed" in page
+    saved, message = answer(tmp_path, **fields)
+    assert saved and "is now COMPLETE" in message, message
+    path, after = capture_module.last_capture(tmp_path)
+    assert after["verdict"]["whole"]["complete"] and len(list(path.parent.glob("*.json"))) == 1
+    seen = after["visits"]["before_choice"]["record"]
+    assert seen["notice"]["blocks"][-1]["text"] == "We sell data." and seen["notice"]["result"] == "read"
+    assert {r["domain"] for r in seen["requests"] if r["host"] == "town-pools.localhost"} == {"confirmed"}
+    # What was there before the answers is kept.
+    kept = after["later_answers"][0]
+    assert kept["notice_before"] == record["visits"]["before_choice"]["record"]["notice"] and kept["verdict_before"] == record["verdict"]
+    assert stand_of("practice-01", tmp_path)["needed"] == 1
 
 
-def test_a_look_that_fails_does_not_use_up_the_second_look(web, tmp_path, monkeypatch):  # noqa: F811
-    day = ["2027-01-04"]
-    monkeypatch.setattr(capture_module, "_today", lambda: day[0])
+def test_a_look_that_fails_is_a_failed_attempt(web, tmp_path, day):  # noqa: F811
     build_town(web)
     address(web, tmp_path)
     look(tmp_path)
     before = {f.name: f.read_bytes() for f in tmp_path.glob("look*") if f.name != "looks.json"}
     web.add(TOWN, "/", "Sorry.", status=403)
     for day[0] in ("2027-01-05", "2027-01-06"):
-        assert "blocked" in look(tmp_path, again=True)["problem"]
-        with pytest.raises(NotReady, match="another day"):
-            look(tmp_path, again=True)
-    # Recorded on their own; the look that got through stays as it was.
+        assert "blocked" in look(tmp_path)["problem"]
+        with pytest.raises(NotReady, match="on another day|recorded as missing"):
+            look(tmp_path)
+    # The look that got through stays as it was, and its day counts although no capture followed.
     assert [x["reached_sheet"] for x in capture_module.read_looks(tmp_path)] == [True, False, False]
     assert before == {f.name: f.read_bytes() for f in tmp_path.glob("look*") if f.name != "looks.json"}
-    build_town(web)
-    day[0] = "2027-01-07"
-    assert look(tmp_path, again=True)["problem"] is None
-
-
-def entries(*looks):
-    """(day, second, reached the sheet)"""
-    return {"looks": [{"day": d, "second": s, "reached_sheet": r} for d, s, r in looks]}
-
-
-@pytest.mark.parametrize("looks, again, why", [
-    ([], False, None), ([], True, "leave out --again"),
-    ([("1", False, True)], True, None), ([("1", False, True)], False, "second and last look"),
-    ([("1", False, True), ("1", True, True)], True, "no further look"),
-    ([("1", False, False)], False, None), ([("1", False, False)], True, "leave out --again"),
-    ([("9", False, False)], False, "another day"),
-    ([("1", False, False), ("2", False, False), ("3", False, False)], False, "no further attempt"),
-    ([("1", False, True), ("2", True, False), ("3", True, False), ("4", True, False)], True, "no further attempt"),
-])
-def test_when_a_look_is_allowed(tmp_path, monkeypatch, looks, again, why):
-    monkeypatch.setattr(capture_module, "_today", lambda: "9")
-    write_json(tmp_path / "looks.json", entries(*looks))
-    if why is None:
-        return capture_module.check_may_look(tmp_path, again)
-    with pytest.raises(NotReady, match=why):
-        capture_module.check_may_look(tmp_path, again)
-
-
-def test_a_missing_site_is_recorded_once_with_its_reason(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(capture_module, "folder_of", lambda site: tmp_path)
-    assert main(["missing", "gate-11", "--reason", "blocked"]) == 1  # no such site: a mistyped name
-    (tmp_path / "address.txt").write_text("https://secret-town.ca", encoding="utf-8")
-    assert main(["missing", "gate-11"]) == 1 and not (tmp_path / "missing.json").exists()
-    assert main(["missing", "gate-11", "--reason", "blocked on three days"]) == 0
-    assert json.loads((tmp_path / "missing.json").read_text(encoding="utf-8"))["reason"] == "blocked on three days"
-    assert main(["missing", "gate-11", "--reason", "other"]) == 1 and "secret-town" not in capsys.readouterr().out
+    assert json.loads((tmp_path / "missing.json").read_text(encoding="utf-8"))["reason"] == "attempts-used-up"
 
 
 @pytest.mark.parametrize("change, why", [
@@ -329,14 +339,15 @@ def points(**more):
                 {"address": "https://x.ca/privacy", "undecided": [further],
                  "left_over": [{"place": "hidden", "text": "<b>We sell</b>"}, {"place": "frame", "text": "A frame"}]}]}],
             "failures": [{"address": "https://y.ca/a.js", "resource_type": "script", "why": "HTTP 404"}],
-            "undecided": ["x-pools.ca"], "second_look_used": False, **more}
+            "undecided": ["x-pools.ca"], "captures": [], **more}
 
 
 TEXT = [f"text.{_id(_key('https://x.ca/privacy'), t)}" for t in ("<b>We sell</b>", "A frame")]
+FAILED = f"failure.{_id('https://y.ca/a.js')}"
 GOOD = {"banner": "b0", "accept": "b0:0", "reject": "b0:1", f"means.{_id('reject non-essential')}": "reject",
         f"means.{_id('ads')}": "neither", f"means.{_id('save')}": "saves switches", "notice": "yes",
         role("https://x.ca/privacy"): "1", role("https://x.ca/privacy/b"): "2", TEXT[0]: "belongs", TEXT[1]: "ignore",
-        "domain.x-pools.ca": "own", "reason.x-pools.ca": "the town's pools"}
+        "domain.x-pools.ca": "own", "reason.x-pools.ca": "the town's pools", FAILED: "no"}
 
 
 def built(tmp_path, changes=None, drop=()):
@@ -354,6 +365,7 @@ def test_answers_become_the_sheet(tmp_path):
         {"address": "https://x.ca/privacy", "ignore": ["A frame"], "belongs": ["<b>We sell</b>"]},
         {"address": "https://x.ca/privacy/b", "ignore": [], "belongs": []}]
     assert sheet["domains"] == {"own": {"x-pools.ca": "the town's pools"}, "outside": []} and sheet["known_failures"] == []
+    assert sheet["other_failures"] == ["https://y.ca/a.js"]
     # Switches off first, then "Save"
     sheet, problems = built(tmp_path, {"reject": "b0:3", "reject_first": "b0:2"})
     assert problems == [] and [s["label"] for s in sheet["banner"]["reject"]] == ["Ads", "Save"]
@@ -377,6 +389,7 @@ def test_answers_become_the_sheet(tmp_path):
     ({"pdf.2": "yes"}, [], "part-2.txt"),
     ({"other.0": "https://x.ca/c"}, [], "both its address"),
     ({}, ["domain.x-pools.ca"], "belong to the municipality"),
+    ({}, [FAILED], "fail in your ordinary browser"),
     ({"reason.x-pools.ca": " "}, [], "short reason"),
     ({"follow": "yes"}, [], "mark the control that opens"),
     ({f"means.{_id('ads')}": "opens settings", "follow": "yes"}, [], "mark the control that opens"),  # a switch opens nothing
@@ -483,6 +496,8 @@ def test_commands_use_the_approved_settings_and_print_no_address(tmp_path, monke
     (tmp_path / "address.txt").write_text("https://secret-town.ca", encoding="utf-8")
     with pytest.raises(Stop):
         main(["look", "practice-01"])
+    assert stand_of("practice-01", tmp_path)["contact_days"] == 0  # the website was not contacted
+    write_json(tmp_path / "looks.json", {"looks": [look_entry(reached_sheet=False)]})
     assert started == [{}] and PAUSE_SECONDS == 30 and Limits() == Limits(5, 10, 45)
     assert main(["look", "practice-01"]) == 1 and main(["sheet", "practice-01"]) == 1 and main(["capture", "practice-01"]) == 1
     printed = capsys.readouterr().out

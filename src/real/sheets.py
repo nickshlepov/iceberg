@@ -13,6 +13,9 @@ label, an address, a passage) and not to its place on the page.
 
 build_sheet() turns the answers into the sheet that banner.py and notice.py
 check once more before every visit.
+
+After a capture the sheet asks about what only the capture saw. Those answers go to
+the captures that exist; no new visit is needed (capture.answer_captures).
 """
 import base64
 import hashlib
@@ -29,12 +32,14 @@ from urllib.parse import parse_qs
 from src.baseline.rules import _norm as norm
 from src.real.banner import (ACCEPTS, NEITHER, QUESTION, REJECTS, SAVES, SETTINGS, SWITCHES, SheetError, _signature,
                              check_sheet, meaning)
-from src.real.capture import read_json, what_to_answer, write_json
+from src.real import attempts
+from src.real.capture import _today, answer_captures, read_json, read_looks, what_to_answer, write_json
 from src.real.notice import CANNOT_BELONG, MAX_PARTS, NOTICE_LIKE, _key, _plain, check_notice_sheet
 
 MEANINGS = {ACCEPTS: "accepts", REJECTS: "rejects", SETTINGS: "opens the settings (Settings, Manage, Options)",
             NEITHER: "neither (a link to a text, a switch)",
             SAVES: "saves the switches (like “Save my choices”)"}
+FAILS = {"yes": "fails in my ordinary browser too", "no": "loads in my ordinary browser"}
 OTHER_ROWS = 2  # empty rows for pages the program did not find
 
 
@@ -80,17 +85,17 @@ def questions(points: dict, earlier: dict) -> dict:
 
     domains = earlier.get("domains") or {"own": {}, "outside": []}
     failures = {f["address"]: f"{f['resource_type']}, {f['why']}" for f in points["failures"]}
-    for address in earlier.get("known_failures", []):
+    for address in [*earlier.get("known_failures", []), *earlier.get("other_failures", [])]:
         failures.setdefault(address, "answered earlier")
     return {"boxes": boxes, "labels": labels, "links": links, "must_decide": must_decide, "texts": texts,
             "domains": sorted({*points["undecided"], *domains["own"], *domains["outside"]}), "failures": failures,
-            "opened": look["opened"], "second_look_used": points["second_look_used"]}
+            "opened": look["opened"]}
 
 
 def version_of(asked: dict) -> str:
     """Of the questions on the page: an answer to an older page is refused."""
     return _id(sorted(map(repr, asked["boxes"].items())), sorted(asked["labels"]), sorted(map(repr, asked["links"])),
-               sorted(asked["texts"]), asked["domains"], sorted(asked["failures"]), repr(asked["opened"]), asked["second_look_used"])
+               sorted(asked["texts"]), asked["domains"], sorted(asked["failures"]), repr(asked["opened"]))
 
 
 def earlier_answers(sheet: dict, look: dict) -> dict:
@@ -133,10 +138,14 @@ def build_sheet(site: str, folder: Path, points: dict, asked: dict, form: dict) 
             outside.append(d)
         else:
             problems.append(f"{d}: does this domain belong to the municipality?")
+    failures = {a: one(f"failure.{_id(a)}") for a in asked["failures"]}
+    if any(answer not in ("yes", "no") for answer in failures.values()):
+        problems.append("does each script or frame under 4 fail in your ordinary browser, too?")
     sheet = {
         "site": site, "look": look["stamp"], "home": look["home"], "confirmed_at": None,
         "banner": banner, "notice": notice, "domains": {"own": own, "outside": outside},
-        "known_failures": [a for a in asked["failures"] if one(f"failure.{_id(a)}") == "yes"],
+        "known_failures": [a for a, answer in failures.items() if answer == "yes"],
+        "other_failures": [a for a, answer in failures.items() if answer == "no"],
         "follow": follow, "first_screens": _first_screens(look), "form": form,
     }
     if follow:  # only a wish for another look: the rest can wait, and nothing is confirmed
@@ -150,7 +159,20 @@ def build_sheet(site: str, folder: Path, points: dict, asked: dict, form: dict) 
                     check(part)
             except SheetError as e:
                 problems.append(str(e))
+    problems += _against_captures(points["captures"], sheet)
     return sheet, list(dict.fromkeys(problems))
+
+
+def _against_captures(captures, sheet) -> list[str]:
+    """The clicks of a capture were made by the sheet of its time. Another answer
+    about the banner cannot change them afterwards."""
+    if sheet["follow"]:
+        waits = any(attempts.result_of_capture(r) == attempts.WAITING for _, r in captures)
+        return ["the last capture still waits for your answers; please give them first"] if waits else []
+    if any(r["sheet"]["banner"] != sheet["banner"] for _, r in captures):
+        return ["this sheet has been used for a capture, so the answers about the banner can no longer be changed; "
+                "the next attempt day starts with a fresh look and a new sheet"]
+    return []
 
 
 def _banner(asked, form, one, problems) -> tuple[dict | None, list | None]:
@@ -181,10 +203,8 @@ def _banner(asked, form, one, problems) -> tuple[dict | None, list | None]:
     opened = _opened(asked, one, problems)
     follow = None
     if one("follow") == "yes":
-        if asked["second_look_used"]:
-            problems.append("the second look has been used; a site gets no further look")
-        elif not settings:
-            problems.append("the second look opens the banner's settings: please mark the control that opens them")
+        if not settings:
+            problems.append("the next look opens the banner's settings: please mark the control that opens them")
         else:
             follow = settings
     paths = {}
@@ -222,8 +242,7 @@ def _no_way(asked, chosen, answers, action, unseen, problems) -> None:
     """ "There is no way to reject" means: nowhere, also not behind the settings."""
     if unseen:
         problems.append(f"“there is no way to {action}” cannot be confirmed: nobody has seen what “{unseen[0]['label']}” opens. "
-                        + ("The second look has been used, so please record this site as missing" if asked["second_look_used"]
-                           else "Please ask for the second look below"))
+                        "Please ask below for the settings to be opened")
     for name, box in asked["boxes"].items():
         for c in box["controls"] if name == chosen or name[0] == "s" else ():
             means = meaning(c["label"], c.get("aria", ""), answers)
@@ -373,17 +392,15 @@ def render(site: str, folder: Path, points: dict, asked: dict, form: dict, probl
                            f"{select('shown.' + _id(norm(o['label'])), {'yes': 'yes', 'no': 'no'})}</p></div>")
         else:
             banners.append(f"<div class=box><h3>“{label}” could not be opened</h3><p>{escape(o['problem'] or '')}</p></div>")
-    second = "<p>The second look has been used. This site gets no further look.</p>"
-    if not asked["second_look_used"]:
-        second = tick("follow", "yes", "A way to reject or accept may be behind the settings. Save this sheet now without confirming it; "
-                                       "the second look then opens every control marked as “opens the settings”.") \
-            + "<p class=small>A site gets only one second look. It also reads the privacy pages, so please fill in part 2 before you save.</p>"
+    settings = tick("follow", "yes", "A way to reject or accept may be behind the settings. Save this sheet now without confirming it; "
+                                     "the look on the next attempt day then opens every control marked as “opens the settings”.") \
+        + "<p class=small>That look also reads the privacy pages, so please fill in part 2 before you save.</p>"
     ways = ""
     if asked["boxes"]:
         ways = f"""<h3>The clicks</h3><p>Reject: {select(REJECTS, {'none': 'there is no way to reject', **clicks})}</p>
             {'<p>Switches to turn off before that:</p>' + switches if switches else ''}
             <p>Accept: {select(ACCEPTS, {'none': 'there is no way to accept', **clicks})}</p>
-            {second}"""
+            {settings}"""
 
     # 2. the notice
     parts = {"1": "the main privacy page", **{str(n): f"part {n} of the notice" for n in range(2, MAX_PARTS + 1)}}
@@ -405,7 +422,7 @@ def render(site: str, folder: Path, points: dict, asked: dict, form: dict, probl
     # 3. domains and failures
     domains = "".join(f"<tr><td>{escape(d)}</td><td>{radio(f'domain.{d}', 'own', 'the municipality’s own')}{radio(f'domain.{d}', 'outside', 'somebody else’s')}</td>"
                       f"<td>{field(f'reason.{d}', 'if its own: why?')}</td></tr>" for d in asked["domains"])
-    failures = "".join(f"<tr><td class=small>{escape(a)}</td><td>{escape(why)}</td><td>{tick(f'failure.{_id(a)}', 'yes', 'fails in my ordinary browser too')}</td></tr>"
+    failures = "".join(f"<tr><td class=small>{escape(a)}</td><td>{escape(why)}</td><td>{select(f'failure.{_id(a)}', FAILS)}</td></tr>"
                        for a, why in asked["failures"].items())
 
     def listed(title: str, kind: str, items: list[str]) -> str:
@@ -431,7 +448,7 @@ def render(site: str, folder: Path, points: dict, asked: dict, form: dict, probl
 <h2>3. Domains with a similar name</h2>
 {f'<table>{domains}</table>' if domains else '<p>None.</p>'}
 <h2>4. Scripts and frames that did not load</h2>
-{f'<p>Tick one only if you have seen the same failure in your ordinary browser.</p><table>{failures}</table>' if failures else '<p>None.</p>'}
+{f'<p>Please look at the same page in your ordinary browser (F12, “Network”).</p><table>{failures}</table>' if failures else '<p>None.</p>'}
 <button>Save the sheet</button></form></body></html>"""
 
 
@@ -450,16 +467,16 @@ def save(site: str, folder: Path, form: dict) -> tuple[bool, str]:
         return False, render(site, folder, points, asked, form, problems)
     if sheet["follow"]:
         write_json(folder / "sheet.json", sheet)
-        return True, "saved, not confirmed yet; next: look --again, the second and last look, to see the settings"
+        day = "on another day" if any(x["day"] == _today() for x in read_looks(folder)) else "today"
+        return True, f"saved, not confirmed yet; next: a look {day}, which opens the settings"
     sheet["confirmed_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     write_json(folder / "sheet.json", sheet)
+    told = answer_captures(site, folder, sheet)
     unread = unread_parts(sheet, points)
     if unread:
-        return True, (f"confirmed; but {unread} page(s) of the notice have not been read yet. A capture may find text "
-                      "nobody has decided on. " + ("Then answer it on the sheet and capture again"
-                                                   if points["second_look_used"] else
-                                                   "look --again shows it first, as the second and last look"))
-    return True, "confirmed; next: capture"
+        told.append(f"{unread} page(s) of the notice have not been read yet. The next capture reads them; if it finds text "
+                    "nobody has decided on, the sheet asks about it afterwards")
+    return True, "confirmed; " + ("; ".join(told) or "next: capture")
 
 
 def serve(site: str, folder: Path, open_page=webbrowser.open) -> str:

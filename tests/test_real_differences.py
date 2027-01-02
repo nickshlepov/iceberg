@@ -7,7 +7,7 @@ import json
 import pytest
 
 from src.real import capture as capture_module
-from src.real import differences
+from src.real import bundle, differences
 from src.real.capture import NotReady, main, write_json
 from src.real.complete import judge
 from src.real.differences import compare, compare_last_two, cookie_key, host_key, show
@@ -86,6 +86,43 @@ def test_each_known_difference_is_found_and_nothing_else(name):
     assert result["complete"] == [True, True] and result["result"] == "different" and result["same"] is False
     swapped = pair(first=change)  # the other way round
     assert items(swapped) == {(a, b, c, 3 - side) for a, b, c, side in expected}
+
+
+RULES = {  # what may pass with Nick's written explanation
+    "cookie more": {"never"}, "cookie gone after Reject": {"never"}, "same cookie name, other company": {"never"}, "domain more": {"may"},
+    "domain after Accept": {"may"}, "button changed": {"never"}, "text changed": {"ask"}, "no way to reject any more": {"never"}}
+
+
+@pytest.mark.parametrize("name", KNOWN)
+def test_which_differences_an_explanation_may_settle(name):
+    result = pair(KNOWN[name][0])
+    assert {d["rule"] for d in result["differences"]} == RULES[name]
+    words = {"never": "<td>no, never</td>", "may": "<td>yes</td>", "ask": "<td>only if it touches no R1 element</td>"}
+    assert all(words[r] in show(result) for r in RULES[name])
+
+
+@pytest.mark.parametrize("change, rule", [
+    (lambda r: seen(r)["requests"].append(request("www.googletagmanager.com")), "never"),
+    (lambda r: seen(r)["requests"].append(request("x.adsrvr.org")), "never"),          # only in the tracker table
+    (lambda r: seen(r)["requests"].append(request("tile.openstreetmap.org")), "never"),  # only in the reference list
+    (lambda r: seen(r)["requests"].append(request("maps.google.com")), "never"),       # the company counts, not the host
+    (lambda r: seen(r)["cookies"].append(cookie("vuid")), "never"),                    # only in the reference list
+    (lambda r: seen(r)["cookies"].append(cookie("__qca")), "never"),                   # only in the tracker table
+    (lambda r: seen(r)["cookies"].append(cookie("unknown", ".linkedin.com")), "never"),  # an unknown name of a known company
+    (lambda r: seen(r)["cookies"].append(cookie("PHPSESSID")), "may"),                 # listed, but of the website itself
+    (lambda r: seen(r)["cookies"].append(cookie("unknown")), "may"),
+    (lambda r: seen(r)["requests"].append(request("cdn.notgoogle.example")), "may")])
+def test_companies_of_the_table_and_the_list_are_known(change, rule):
+    assert [d["rule"] for d in pair(change)["differences"]] == [rule]
+
+
+def test_the_list_for_real_websites_counts_as_soon_as_it_exists(tmp_path, monkeypatch):
+    def change(r):
+        seen(r)["requests"].append(request("fonts.example"))
+    assert pair(change)["differences"][0]["rule"] == "may"
+    write_json(tmp_path / "real.json", {"cookies": [], "domains": [{"match": "fonts.example", "run_by": "Fonts"}]})
+    monkeypatch.setattr(bundle, "REFERENCE_FILE", tmp_path / "real.json")
+    assert pair(change)["differences"][0]["rule"] == "never"
 
 
 def test_changing_parts_of_names_are_ignored():

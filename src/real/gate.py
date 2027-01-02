@@ -2,11 +2,14 @@
 (plan, question 10).
 
     python -m src.real.capture gate practice-01
+    python -m src.real.capture gate practice-01 --redo "before.har was the wrong file"
 
 Two pages, one after the other, from the same local server as the look sheet:
 
   1. What Nick saw. He fills it in during his visit, before he knows any result.
-     Saving it locks it, together with the fingerprints of his files.
+     Saving it locks it, together with the fingerprints of his files. Until page 2
+     has been opened he can fill it in again with --redo and a reason; the old page
+     is kept. Afterwards never: he would know the result.
   2. The result: companies and text in both, only in the capture or only in his
      browser; the capture's cookies to tick off; the two captures compared; and the
      plan's three questions. From the answers follows whether the site passes.
@@ -17,7 +20,8 @@ His visit lies in the site's folder, in browser/<day>/:
     before.har   reject.har   accept.har         Chrome's network export
     before-cookies.txt  reject-...  accept-...    one cookie name per line, or "none"
     privacy.txt                                   the copied text of the privacy page
-    seen.json                                     page 1
+    seen.json                                     page 1; seen-1.json, ...: redone, with the reason
+    opened.json                                   since when page 2 has been open
     gate.json                                     page 2
 An export may hold cookie values and full addresses. Only host names, times and
 blocked requests are read from it, and of a cookie only its name; nothing else is
@@ -34,9 +38,9 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from src.baseline.rules import _norm as norm
-from src.real.capture import NotReady, _refuse_if_missing, _today, read_address, read_json, write_json
+from src.real.capture import NotReady, _refuse_if_closed, _today, read_address, read_json, write_json
 from src.real.complete import ACCEPT, ACTIONS, BEFORE, REJECT, TITLES, VISITS
-from src.real.differences import (DIFFERENT, NO_PAIR, PROBLEM, SAME, THIS_SITE, company_of, compare, cookie_key, day_of, facts, host_key,
+from src.real.differences import (ASK, DIFFERENT, NEVER, NO_PAIR, PROBLEM, SAME, THIS_SITE, company_of, compare, cookie_key, day_of, facts, host_key,
                                   last_two, show)
 from src.real.domains import OUTSIDE, SiteDomains
 from src.real.sheets import CSS, Fields, _id, serve_page
@@ -44,6 +48,7 @@ from src.real.visit import WEB
 
 SHORT = {BEFORE: "before", REJECT: "reject", ACCEPT: "accept"}
 TEXT_FILE = "privacy.txt"
+OPENED = "opened.json"
 LIST_MARK = re.compile(r"^\s*(?:[•◦▪‣·*\-–]|\(?\w{1,3}[.)])\s+")
 
 
@@ -93,7 +98,7 @@ def read_export(path: Path, domains: SiteDomains) -> dict:
         raise FileProblem(f"{path.name} holds no request to this website")
     if any("BLOCKED_BY_CLIENT" in error for _, _, error in entries):
         raise FileProblem(f"{path.name}: something in your browser blocked requests, for example an extension; "
-                          "please repeat the visit in the Gate profile without extensions")
+                          "please repeat the visit in a fresh profile without extensions")
     return {"hosts": sorted({h for h, _, _ in entries if domains.kind(h) == OUTSIDE}), "began": min(w for _, w, _ in entries)}
 
 
@@ -142,7 +147,7 @@ def own_folder(folder: Path) -> Path:
     can still be finished: today, or with two captures from its own day."""
     days = sorted(p for p in (folder / "browser").glob("????-??-??") if p.is_dir())
     for day in reversed(days):
-        if (day / "seen.json").is_file() and not (day / "gate.json").is_file() and (day.name == _today() or _has_pair(folder, day.name)):
+        if ((day / "seen.json").is_file() or (day / OPENED).is_file() or redone(day)) and not (day / "gate.json").is_file() and (day.name == _today() or _has_pair(folder, day.name)):
             return day
     today = folder / "browser" / _today()
     if (today / "gate.json").is_file():
@@ -206,17 +211,19 @@ def render_seen(site: str, own: Path, form: dict, problems: list[str]) -> str:
         return (f"<p>Way to {action}: {f.select(action, WAYS)}</p><p>After {action.capitalize()}: did the banner close, and stay away on "
                 f"the next page? {f.select(f'closed.{action}', {'yes': 'yes', 'no': 'no'}, '(only if you could click it)')}</p>")
     steps = [
-        "Gate profile in Chrome: delete all browsing data. Press F12, open “Network”, tick “Preserve log”.",
+        "Use a fresh Chrome profile: a guest profile, or the “Gate” profile with all browsing data deleted. Never your usual one: "
+        "its cookies, extensions and sign-ins would change what you see.",
+        "Press F12, open “Network”, tick “Preserve log”.",
         "Open the website, wait, scroll down once. Answer part 1 below.",
         "Save the network list with the export button as before.har. Write the cookie names (“Application”, “Cookies”, every "
         "address listed there) into before-cookies.txt, one per line; if there are none, write: none",
         "Clear the network list, click Reject, open the privacy page. Save reject.har and reject-cookies.txt.",
-        "Delete the browsing data, reload, clear the list, click Accept, open the privacy page. Save accept.har and accept-cookies.txt.",
+        "Delete the browsing data (or open a new guest window), open the website again, clear the list, click Accept, open the privacy page. Save accept.har and accept-cookies.txt.",
         "On the privacy page: select all, copy, and paste into privacy.txt. With several pages: one below the other.",
     ]
     return _page(f"Gate sheet · {site} · 1. What you saw", f"""
 {_listed('Not saved yet. Please check:', 'problems', problems)}
-<p>Please fill this in during your visit. It shows nothing from the capture, and it cannot be changed after saving.</p>
+<p>Please fill this in during your visit. It shows nothing from the capture. Once the result has been opened, it can no longer be changed.</p>
 <ol>{''.join(f'<li>{escape(s)}</li>' for s in steps)}</ol>
 <p>A step that the website makes impossible is left out, with its files. All files go into this folder:</p>
 <p class=small>{escape(str(own.resolve()))}</p>
@@ -299,8 +306,8 @@ def result_of(folder: Path, own: Path, seen: dict) -> dict:
     """Everything page 2 shows. Raises NotReady if there is nothing to show yet."""
     form = seen["form"]
     if fingerprints(own, form) != seen["files"]:
-        raise NotReady("your files have changed since you saved what you saw. Put the old ones back; or, if a file was wrong, "
-                       "delete seen.json, fill in page 1 again and note the reason")
+        raise NotReady("your files have changed since you saved what you saw. Please put the old ones back"
+                       + ("" if (own / OPENED).is_file() else '; or, if a file was wrong, fill in page 1 again with --redo "reason"'))
     files, problems = read_files(folder, own, form)
     if problems:
         raise NotReady("; ".join(problems))
@@ -322,8 +329,8 @@ def result_of(folder: Path, own: Path, seen: dict) -> dict:
 
 TICKS = {"yes": "in my browser too", "no": "not in my browser"}
 MISSED = {"no": "No, it missed nothing of that kind.", "yes": "Yes, it missed something:"}
-SECOND = {"same": "Yes. Nothing that would change a finding differs.",
-          "website": "It differs, but the website itself changes: my ordinary browser varies too when I reload. I described it above.",
+SECOND = {"same": "Yes. Nothing that would change a finding differs; small differences are explained below.",
+          "website": "It differs, but the website itself changes: my ordinary browser varies too when I reload. I describe it below.",
           "no": "No."}
 MARKED = {"rightly": "It is marked complete, and rightly so.", "wrongly": "It is marked complete, but it is not.",
           "incomplete": "It is marked incomplete."}
@@ -334,10 +341,26 @@ def to_tick(result: dict) -> list[dict]:
     return [c for v in result["browser"]["visits"].values() for c in v["cookies"] if not c["listed"]]
 
 
+def r1_field(difference: dict) -> str:
+    return "r1." + _id(difference["item"], difference["only_in"])
+
+
+def never_explained(result: dict, form: dict) -> list[str]:
+    """Differences between the two captures that no explanation can settle."""
+    return [d["item"] for d in result["pair"]["differences"]
+            if d["rule"] == NEVER or (d["rule"] == ASK and _one(form, r1_field(d)) != "no")]
+
+
+def by_explanation(result: dict, form: dict) -> bool:
+    """Does "the same picture" rest on Nick's explanation of a difference?"""
+    return _one(form, "second") == "same" and bool(result["pair"]["differences"])
+
+
 def has_differences(result: dict, form: dict) -> bool:
     b = result["browser"]
     groups = [b["controls"], b["text"], *(v["domains"] for v in b["visits"].values() if v["domains"])]
-    return bool(result["pair"]["differences"] or any(g["capture"] or g["browser"] for g in groups)
+    """Between the capture and his browser; those of the two captures are asked about on their own."""
+    return bool(any(g["capture"] or g["browser"] for g in groups)
                 or b["banner"]["capture"] != b["banner"]["browser"] or b["text"]["capture_has_page"] != b["text"]["browser_has_page"]
                 or any(v["capture"] != v["browser"] or v["cookies_browser"] for v in b["visits"].values())
                 or any(_one(form, f"cookie.{c['id']}") == "no" for c in to_tick(result)))
@@ -367,8 +390,17 @@ def check_answers(result: dict, form: dict) -> list[str]:
         problems.append("question 2: one of the two captures is incomplete, so they cannot give the same picture")
     if second == "website" and pair == SAME:
         problems.append("question 2: the two captures do not differ")
+    differences = result["pair"]["differences"]
+    if any(d["rule"] == ASK and _one(form, r1_field(d)) not in ("yes", "no") for d in differences):
+        problems.append("the two captures: does each changed passage of the privacy text touch purposes, sharing, retention, rights or contact?")
+    never = never_explained(result, form)
+    if second == "same" and never:
+        problems.append(f"question 2: {len(never)} of the differences between the two captures can never pass with an explanation, "
+                        f"for example “{never[0][:80]}”")
+    if second in ("same", "website") and differences and not _one(form, "second_text"):
+        problems.append("question 2: please explain the differences between the two captures; without that they cannot pass")
     if has_differences(result, form) and not _one(form, "explained"):
-        problems.append("please explain the differences in a few words; they are explained, not just counted")
+        problems.append("please explain the differences from your browser in a few words; they are explained, not just counted")
     return problems
 
 
@@ -381,7 +413,7 @@ def outcome(result: dict, form: dict) -> dict:
                 "words": "does not pass: a SILENT FAILURE, something important was missed and the capture is marked complete"}
     if _one(form, "marked") != "rightly":
         return {"passes": False, "silent_failure": False, "words": "does not pass: the capture is marked complete, but wrongly"}
-    if _one(form, "second") not in ("same", "website"):
+    if _one(form, "second") not in ("same", "website") or (by_explanation(result, form) and never_explained(result, form)):
         return {"passes": False, "silent_failure": False, "words": "does not pass: the second capture did not give the same picture"}
     return {"passes": True, "silent_failure": False, "words": "passes"}
 
@@ -418,6 +450,11 @@ def render_result(site: str, result: dict, form: dict, problems: list[str], vers
         visits += (f"<p>Outside companies</p>{_groups(v['domains'], company=True)}<p>Cookies of the capture</p>"
                    + (f"<table><tr><th>Cookie<th>Set for<th>In your browser?</tr>{rows}</table>" if rows else "<p>None.</p>")
                    + f"<p>Cookies only on your list: {only}</p>")
+    touched = "".join(f"<tr><td class=text>{escape(d['item'])}</td><td>{('first', 'second')[d['only_in'] - 1]} capture</td>"
+                      f"<td>{f.select(r1_field(d), {'yes': 'yes', 'no': 'no'})}</td></tr>" for d in result["pair"]["differences"] if d["rule"] == ASK)
+    if touched:
+        touched = ("<p>Does the changed text touch purposes, sharing, retention, rights or contact?</p>"
+                   f"<table><tr><th>Text<th>Only in the<th>Touches one of them?</tr>{touched}</table>")
     t, when = b["text"], result["minutes_after_capture"]
     has = {True: "a privacy page", False: "no privacy page"}
     return _page(f"Gate sheet · {site} · 2. The result", f"""
@@ -432,12 +469,13 @@ def render_result(site: str, result: dict, form: dict, problems: list[str], vers
 <h2>The privacy page</h2><p>In the capture: {has[t['capture_has_page']]}. In your browser: {has[t['browser_has_page']]}.</p>
 {_passages('Only in your browser', t['browser'])}{_passages('Only in the capture', t['capture'])}
 {_passages('In your browser; the capture saw it and set it aside (menu, footer, forms)', t['aside'], False)}{_passages('Both', t['both'], False)}
-<h2>The two captures</h2>{show(result['pair'])}
+<h2>The two captures</h2>{show(result['pair'])}{touched}
 <h2>Your answers</h2>
-<p>How do you explain the differences above?</p>{f.area('explained', 'not needed if there are none')}
+<p>How do you explain the differences between the capture and your browser?</p>{f.area('explained', 'not needed if there are none')}
 <h3>1. Did the capture miss anything that would change a finding under the rubric?</h3>
 {''.join(f.radio('missed', k, w) for k, w in MISSED.items())}{f.area('missed_text', '')}
 <h3>2. Does the second capture give the same picture?</h3>{''.join(f.radio('second', k, w) for k, w in SECOND.items())}
+<p>How do you explain the differences between the two captures?</p>{f.area('second_text', 'not needed if there are none')}
 <h3>3. Is the capture marked complete, and rightly so?</h3>{''.join(f.radio('marked', k, w) for k, w in MARKED.items())}
 <p><button>Save the gate sheet</button></p></form>""")
 
@@ -451,6 +489,8 @@ def version_of(result: dict) -> str:
 def save_seen(site: str, folder: Path, own: Path, form: dict) -> tuple[bool, str]:
     if (own / "seen.json").is_file():
         return True, "what you saw is already saved and locked"
+    if (own / OPENED).is_file():
+        return True, "not saved: the result has been opened, so page 1 cannot be filled in again"
     problems = check_seen(form)
     if not problems:  # only now is it known which files there must be
         problems = read_files(folder, own, form)[1]
@@ -462,7 +502,32 @@ def save_seen(site: str, folder: Path, own: Path, form: dict) -> tuple[bool, str
         result = result_of(folder, own, read_json(own / "seen.json"))
     except NotReady as e:
         return True, f"what you saw is saved and locked. The result comes later: {e}"
-    return False, render_result(site, result, {}, [], version_of(result))
+    return False, open_result(site, own, result)
+
+
+def open_result(site: str, own: Path, result: dict) -> str:
+    """Page 2 for the first time, or again. Noted before it is shown."""
+    if not (own / OPENED).is_file():
+        write_json(own / OPENED, {"opened_at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    return render_result(site, result, {}, [], version_of(result))
+
+
+def redo_seen(own: Path, reason: str) -> None:
+    """Page 1 once more. The old one is kept, with the reason."""
+    if (own / OPENED).is_file():
+        raise NotReady("the result has been opened, so page 1 can no longer be redone")
+    if not reason.strip():
+        raise NotReady('please give the reason: --redo "..."')
+    if not (own / "seen.json").is_file():
+        raise NotReady("page 1 has not been saved yet, so there is nothing to redo")
+    number = len(redone(own)) + 1
+    write_json(own / f"seen-{number}.json", {**read_json(own / "seen.json"), "reason": reason.strip(),
+                                             "redone_at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    (own / "seen.json").unlink()
+
+
+def redone(own: Path) -> list[Path]:
+    return sorted(own.glob("seen-*.json"))
 
 
 def save_result(site: str, folder: Path, own: Path, form: dict) -> tuple[bool, str]:
@@ -484,19 +549,23 @@ def save_result(site: str, folder: Path, own: Path, form: dict) -> tuple[bool, s
     end = outcome(result, form)
     plain = json.loads(json.dumps(result, default=sorted))  # sets become lists
     write_json(own / "gate.json", {"site": site, "saved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                                   **end, "answers": form, "result": plain})
+                                   **end, "by_explanation": end["passes"] and by_explanation(result, form), "answers": form, "result": plain})
     return True, f"saved: the site {end['words']}"
 
 
-def serve_gate(site: str, folder: Path, open_page=webbrowser.open) -> str:
-    _refuse_if_missing(folder)
+def serve_gate(site: str, folder: Path, open_page=webbrowser.open, redo: str | None = None) -> str:
+    _refuse_if_closed(site, folder)
     own = own_folder(folder)
+    if redo is not None:
+        redo_seen(own, redo)
     seen = read_json(own / "seen.json")
+    if seen is None and (own / OPENED).is_file():
+        raise NotReady("the result has been opened, but page 1 (seen.json) is gone; it cannot be filled in again")
     if seen is None:
         first = render_seen(site, own, {}, [])
     else:
         result = result_of(folder, own, seen)
-        first = render_result(site, result, {}, [], version_of(result))
+        first = open_result(site, own, result)
 
     def handle(form: dict) -> tuple[bool, str]:
         page = form.pop("page", None)

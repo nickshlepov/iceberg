@@ -36,7 +36,7 @@ from playwright.sync_api import Error, sync_playwright
 
 from src.real.domains import OWN, SiteDomains
 
-VISIT_VERSION = "real-0.4.0"  # 0.4.0: the second look opens only settings; all looks are in the capture file
+VISIT_VERSION = "real-0.5.0"  # 0.5.0: attempts are counted by days; the visit says whether Chrome crashed
 
 # Playwright starts Chrome with a list of switched-off features. This is the
 # same list (1.63.0) without ThirdPartyStoragePartitioning, which separates the
@@ -144,6 +144,7 @@ class Visit:
             "reading": {"pages": [], "settling": [], "not_loaded": [], "other_windows": [], "refused_downloads": []},
             "not_explained": None,  # hosts only in Chrome's own list; None: no list
             "profile_deleted": False,
+            "ended": None,          # Chrome ended before the visit did: "crashed" or "closed" (by hand)
             "problems": [],         # technical failures
         }
         self._log = self.record     # where pages and failures are written now
@@ -156,7 +157,7 @@ class Visit:
         if self.windowless and self.test_hosts is None:
             raise VisitRefused("a real visit needs a visible window; only tests may run without one")
         self._folder = Path(tempfile.mkdtemp(prefix="iceberg-visit-"))
-        self._pw = self._context = None
+        self._pw = self._context = self.page = None
         try:
             self._pw = sync_playwright().start()
             self._launch()
@@ -208,12 +209,16 @@ class Visit:
 
     def _close(self):
         """Always runs. The profile is deleted even if the browser misbehaves."""
+        gone = self._context is not None and self._gone()
         for thing, stop in ((self._context, "close"), (self._pw, "stop")):
             try:
                 if thing is not None:
                     getattr(thing, stop)()
             except Exception as e:
                 self.record["problems"].append(f"browser did not close properly: {type(e).__name__}")
+        if gone:
+            self.record["ended"] = self._how_it_ended()
+            self.record["problems"].append(f"Chrome {self.record['ended']} during the visit")
         self.record["not_explained"] = self._not_explained()
         for _ in range(20):  # the system may hold files for a moment after Chrome ends
             shutil.rmtree(self._folder, ignore_errors=True)
@@ -223,6 +228,33 @@ class Visit:
         self.record["profile_deleted"] = not self._folder.exists()
         if not self.record["profile_deleted"]:
             self.record["problems"].append("the temporary profile could not be deleted")
+
+    def _gone(self) -> bool:
+        """If a window is closed by hand, its page goes first and Chrome still answers
+        for a moment; then it is asked again, for two seconds at most."""
+        for _ in range(8):
+            try:
+                self._context.cookies()
+            except Error:
+                return True
+            if self.page is None or not self.page.is_closed():
+                return False
+            time.sleep(0.25)
+        return False
+
+    def _how_it_ended(self) -> str:
+        """Chrome itself notes in its profile that it was closed in the ordinary
+        way. Without that note it crashed, or the system ended it. The difference
+        matters: a window closed by hand is no failure on our side."""
+        for _ in range(8):  # the note may come a moment later
+            try:
+                notes = json.loads((self._folder / "profile" / "Default" / "Preferences").read_text(encoding="utf-8"))
+                if notes["profile"]["exit_type"] == "Normal":
+                    return "closed"
+            except (OSError, ValueError, KeyError):
+                pass
+            time.sleep(0.25)
+        return "crashed"
 
     # --- what a visit does ---
 

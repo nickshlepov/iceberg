@@ -40,6 +40,11 @@ def judge(record: dict) -> dict:
     return {"whole": _verdict(record, VISITS), BEFORE: _verdict(record, (BEFORE,))}
 
 
+def is_complete(record: dict) -> bool:
+    """Judged again: neither an edited file nor older rules can pass."""
+    return judge(record)["whole"]["complete"] and record["verdict"]["whole"]["complete"]
+
+
 def _verdict(record: dict, names: tuple) -> dict:
     found = []
     for number, (title, check) in enumerate(CONDITIONS, 1):
